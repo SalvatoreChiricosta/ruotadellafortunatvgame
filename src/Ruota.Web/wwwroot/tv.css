@@ -1,0 +1,176 @@
+:root {
+  --bg: #0c1530;
+  --panel: #16224a;
+  --gold: #f4c542;
+  --tile: #f7f7f2;
+  --tile-empty: #1f6f8b;
+  --tile-off: #0a1128;
+  --ink: #f2f4ff;
+  --muted: #9aa5c8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: radial-gradient(circle at 50% 30%, #1b2b5e, var(--bg) 70%);
+  color: var(--ink);
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+
+[hidden] { display: none !important; }
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.2vh 3vw;
+}
+
+h1 {
+  margin: 0;
+  font-size: 5vh;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+
+.round { font-size: 3vh; color: var(--muted); }
+
+/* ---------- Lobby ---------- */
+.lobby {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4vw;
+  padding: 4vh 6vw;
+  align-items: start;
+}
+
+.join { display: flex; gap: 3vw; align-items: center; }
+.join img { width: 34vh; height: 34vh; background: #fff; border-radius: 1.5vh; padding: 1vh; }
+.join-text p { margin: 0.6vh 0; font-size: 3vh; }
+.code strong { font-size: 6vh; letter-spacing: 0.2em; color: var(--gold); }
+.url { color: var(--muted); font-size: 2vh !important; word-break: break-all; }
+
+.lobby-players h2 { margin-top: 0; font-size: 3.5vh; }
+.lobby-players ol { font-size: 3.5vh; line-height: 1.6; padding-left: 1.2em; }
+.hint { color: var(--muted); font-size: 2.2vh; }
+
+/* ---------- Partita ---------- */
+.game { display: flex; flex-direction: column; height: calc(100% - 9vh); padding: 0 2vw 2vh; }
+.stage { flex: 1; display: grid; grid-template-columns: 1.7fr 1fr; gap: 2vw; align-items: center; min-height: 0; }
+
+.category {
+  text-align: center;
+  font-size: 3.4vh;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: var(--panel);
+  border: 2px solid var(--gold);
+  border-radius: 999px;
+  padding: 0.6vh 2vw;
+  margin: 0 auto 1.5vh;
+  width: fit-content;
+}
+
+/* Tabellone: 4 righe × 14 colonne, le righe esterne hanno 12 caselle */
+.board {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 0.6vh;
+  padding: 1.5vh;
+  background: #0a1a3a;
+  border: 0.6vh solid #2b3f7a;
+  border-radius: 2vh;
+}
+
+.cell {
+  aspect-ratio: 3 / 4;
+  border-radius: 0.6vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5.2vh;
+  font-weight: 800;
+  color: #111;
+}
+
+.cell.off { background: transparent; }
+.cell.empty { background: var(--tile-empty); }
+.cell.hidden { background: var(--tile); }
+.cell.shown { background: var(--tile); }
+.cell.flash { animation: flash 1.2s ease-out; }
+
+@keyframes flash {
+  0% { background: var(--gold); transform: scale(1.12); }
+  100% { background: var(--tile); transform: scale(1); }
+}
+
+.message {
+  min-height: 5vh;
+  margin-top: 1.5vh;
+  text-align: center;
+  font-size: 3.4vh;
+  font-weight: 600;
+}
+
+/* Ruota: il puntatore è in alto, la ruota gira sotto */
+.wheel-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+.wheel { width: min(42vw, 62vh); height: min(42vw, 62vh); transition: transform 5s cubic-bezier(0.12, 0.75, 0.18, 1); }
+.wheel text { font-weight: 800; fill: #fff; font-size: 7px; }
+.pointer {
+  width: 0;
+  height: 0;
+  border-left: 2vh solid transparent;
+  border-right: 2vh solid transparent;
+  border-top: 4vh solid var(--gold);
+  margin-bottom: -1.5vh;
+  z-index: 1;
+  filter: drop-shadow(0 0 0.6vh #000);
+}
+.wedge-label { margin-top: 1vh; font-size: 4vh; font-weight: 800; color: var(--gold); min-height: 5vh; }
+
+/* Punteggi */
+.scores {
+  display: flex;
+  gap: 1vw;
+  list-style: none;
+  margin: 1vh 0 0;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.scores li {
+  flex: 1;
+  min-width: 14vw;
+  background: var(--panel);
+  border-radius: 1.4vh;
+  padding: 1vh 1vw;
+  border: 0.4vh solid transparent;
+}
+
+.scores li.current { border-color: var(--gold); box-shadow: 0 0 2vh rgba(244, 197, 66, 0.5); }
+.scores li.offline { opacity: 0.5; }
+.scores .name { font-size: 2.8vh; font-weight: 700; }
+.scores .money { font-size: 3.4vh; color: var(--gold); font-weight: 800; }
+.scores .total { font-size: 2.2vh; color: var(--muted); }
+
+/* Fine partita */
+.over { text-align: center; padding-top: 8vh; }
+.over h2 { font-size: 4vh; color: var(--muted); margin: 0; }
+.winner { font-size: 10vh; font-weight: 900; color: var(--gold); margin: 2vh 0; }
+.final { list-style: none; padding: 0; font-size: 3.5vh; line-height: 1.7; }
+
+.offline {
+  position: fixed;
+  bottom: 2vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #a33;
+  padding: 1vh 2vw;
+  border-radius: 1vh;
+  font-size: 2.5vh;
+}

@@ -1,0 +1,69 @@
+{
+  "categorie": [
+    {
+      "nome": "Modi di dire",
+      "frasi": [
+        "Non è tutto oro quello che luccica",
+        "Chi dorme non piglia pesci",
+        "Tra il dire e il fare c'è di mezzo il mare",
+        "Rosso di sera bel tempo si spera",
+        "L'erba del vicino è sempre più verde",
+        "Chi va piano va sano e va lontano",
+        "Non dire gatto se non ce l'hai nel sacco",
+        "Meglio un uovo oggi che una gallina domani"
+      ]
+    },
+    {
+      "nome": "Cinema",
+      "frasi": [
+        "La vita è bella",
+        "Nuovo Cinema Paradiso",
+        "Il buono, il brutto, il cattivo",
+        "La grande bellezza",
+        "Ritorno al futuro",
+        "Il signore degli anelli",
+        "Mamma ho perso l'aereo",
+        "Il gladiatore"
+      ]
+    },
+    {
+      "nome": "Cucina italiana",
+      "frasi": [
+        "Spaghetti alla carbonara",
+        "Lasagne alla bolognese",
+        "Tiramisù con il caffè",
+        "Pizza margherita",
+        "Risotto alla milanese",
+        "Cannoli siciliani",
+        "Pesto alla genovese",
+        "Panettone di Natale"
+      ]
+    },
+    {
+      "nome": "Personaggi famosi",
+      "frasi": [
+        "Leonardo da Vinci",
+        "Giuseppe Garibaldi",
+        "Sophia Loren",
+        "Luciano Pavarotti",
+        "Valentino Rossi",
+        "Dante Alighieri",
+        "Galileo Galilei",
+        "Roberto Benigni"
+      ]
+    },
+    {
+      "nome": "Storia",
+      "frasi": [
+        "La scoperta dell'America",
+        "L'unità d'Italia",
+        "La caduta dell'Impero romano",
+        "Lo sbarco sulla Luna",
+        "La caduta del muro di Berlino",
+        "Il Rinascimento italiano",
+        "La Rivoluzione francese",
+        "La prima guerra mondiale"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La Ruota</title>
+  <link rel="stylesheet" href="/tv.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">La Ruota</h1>
+    <div id="round" class="round"></div>
+  </header>
+
+  <!-- Lobby: QR per entrare e giocatori collegati -->
+  <section id="lobby" class="lobby">
+    <div class="join">
+      <img id="qr" alt="QR per entrare in partita">
+      <div class="join-text">
+        <p>Inquadra il QR con il telefono</p>
+        <p class="code">Codice <strong id="code">····</strong></p>
+        <p id="join-url" class="url"></p>
+      </div>
+    </div>
+    <div class="lobby-players">
+      <h2>Giocatori</h2>
+      <ol id="lobby-list"></ol>
+      <p class="hint">Il primo che entra è il conduttore e avvia la partita.</p>
+    </div>
+  </section>
+
+  <!-- Partita -->
+  <section id="game" class="game" hidden>
+    <div class="stage">
+      <div class="board-wrap">
+        <div id="category" class="category"></div>
+        <div id="board" class="board"></div>
+        <div id="message" class="message"></div>
+      </div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <svg id="wheel" class="wheel" viewBox="-110 -110 220 220"></svg>
+        <div id="wedge" class="wedge-label"></div>
+      </div>
+    </div>
+    <ol id="scores" class="scores"></ol>
+  </section>
+
+  <!-- Fine partita -->
+  <section id="over" class="over" hidden>
+    <h2>Vince</h2>
+    <p id="winner" class="winner"></p>
+    <ol id="final" class="final"></ol>
+  </section>
+
+  <div id="offline" class="offline" hidden>Connessione persa, riprovo…</div>
+
+  <script src="/tv.js"></script>
+</body>
+</html>

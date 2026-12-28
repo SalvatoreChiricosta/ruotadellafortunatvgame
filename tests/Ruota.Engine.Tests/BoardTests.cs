@@ -1,0 +1,93 @@
+using Ruota.Engine;
+
+namespace Ruota.Engine.Tests;
+
+public class BoardTests
+{
+    [Fact]
+    public void Una_frase_corta_sta_su_una_riga_centrale_centrata()
+    {
+        var lines = BoardLayout.TryLayout("PIZZA")!;
+
+        var line = Assert.Single(lines);
+        Assert.Equal(1, line.Row);
+        Assert.Equal(4, line.Column); // (14 - 5) / 2
+    }
+
+    [Fact]
+    public void Le_righe_rispettano_la_capienza_e_vanno_a_capo_per_parole()
+    {
+        var lines = BoardLayout.TryLayout("TRA IL DIRE E IL FARE C'È DI MEZZO IL MARE")!;
+
+        Assert.All(lines, l => Assert.True(l.Text.Length <= BoardLayout.RowSizes[l.Row]));
+        Assert.Equal("TRA IL DIRE E IL FARE C'È DI MEZZO IL MARE", string.Join(' ', lines.Select(l => l.Text)));
+    }
+
+    [Fact]
+    public void Una_frase_troppo_lunga_non_entra()
+    {
+        Assert.Null(BoardLayout.TryLayout("QUESTA FRASE È DECISAMENTE TROPPO LUNGA PER STARE SUL TABELLONE CLASSICO A QUATTRO RIGHE"));
+        Assert.Throws<ArgumentException>(() => Puzzle.Create("Test", "PRECIPITEVOLISSIMEVOLMENTE"));
+    }
+
+    [Fact]
+    public void Il_tabellone_mostra_solo_le_lettere_scoperte_e_le_accentate_valgono_come_base()
+    {
+        var puzzle = Puzzle.Create("Cinema", "la vita è bella");
+
+        puzzle.Reveal('E');
+
+        Assert.Equal("__ ____ È _E___", puzzle.Masked);
+        Assert.Equal(2, puzzle.Count('E'));
+    }
+
+    [Fact]
+    public void Il_set_di_frasi_del_repo_e_tutto_valido()
+    {
+        var phrases = PhraseLoader.Load(File.ReadAllText("frasi-it.json"));
+
+        Assert.NotEmpty(phrases);
+        Assert.Empty(PhraseLoader.Invalid(phrases));
+    }
+
+    [Fact]
+    public void Il_mazzo_non_ripete_le_frasi_finche_non_e_finito()
+    {
+        var phrases = new[] { new PhraseEntry("A", "UNO"), new PhraseEntry("A", "DUE"), new PhraseEntry("A", "TRE") };
+        var deck = new PhraseDeck(phrases, new SecureRandomSource());
+
+        var drawn = Enumerable.Range(0, 3).Select(_ => deck.Next().Text).ToHashSet();
+
+        Assert.Equal(3, drawn.Count);
+    }
+
+    private static readonly PhraseEntry[] Mixed =
+    [
+        new("Cucina", "PIZZA"), new("Cucina", "PASTA"), new("Cucina", "GELATO"),
+        new("Cinema", "TITANIC"), new("Storia", "ROMA"),
+    ];
+
+    [Fact]
+    public void A_caso_non_escono_due_round_di_fila_della_stessa_categoria()
+    {
+        for (var run = 0; run < 50; run++)
+        {
+            var deck = new PhraseDeck(Mixed, new SecureRandomSource());
+            var categories = Enumerable.Range(0, 3).Select(_ => deck.Next().Category).ToArray();
+
+            // Con 3 frasi di cucina su 5, le prime 3 possono sempre alternare le categorie
+            for (var i = 1; i < categories.Length; i++) Assert.NotEqual(categories[i - 1], categories[i]);
+        }
+    }
+
+    [Fact]
+    public void Il_conduttore_puo_scegliere_la_categoria()
+    {
+        var deck = new PhraseDeck(Mixed, new SecureRandomSource());
+
+        Assert.Equal("Cinema", deck.Next("Cinema").Category);
+        Assert.Equal("Cinema", deck.Next("Cinema").Category); // finita la categoria, si rimescola
+        Assert.Throws<ArgumentException>(() => deck.Next("Sport"));
+        Assert.Equal(new[] { "Cucina", "Cinema", "Storia" }, deck.Categories);
+    }
+}

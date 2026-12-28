@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1530">
+  <title>La Ruota</title>
+  <link rel="stylesheet" href="/gioca.css">
+</head>
+<body>
+  <header class="bar">
+    <span id="title" class="title">La Ruota</span>
+    <span id="me" class="me"></span>
+  </header>
+
+  <!-- Nome -->
+  <section id="join" class="panel" hidden>
+    <h2>Come ti chiami?</h2>
+    <form id="join-form">
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Il tuo nome" required>
+      <button class="primary">Entra</button>
+    </form>
+  </section>
+
+  <!-- Lobby -->
+  <section id="lobby" class="panel" hidden>
+    <h2>Giocatori</h2>
+    <ol id="players" class="players"></ol>
+    <div id="host-lobby" hidden>
+      <form id="add-form" class="row">
+        <input id="add-name" maxlength="16" placeholder="Aggiungi chi non ha il telefono">
+        <button>+</button>
+      </form>
+      <label class="row">Round
+        <select id="rounds">
+          <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+          <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+          <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+          <option value="10">10</option><option value="0">Senza fine</option>
+        </select>
+      </label>
+      <label class="row check"><input type="checkbox" id="host-plays"> Gioco anche io (togli la spunta se scegli tu le frasi)</label>
+      <h3>Primo round</h3>
+      <div class="next-round"></div>
+      <button id="start" class="primary big">Inizia la partita</button>
+    </div>
+    <p id="wait-lobby" class="hint">Aspetta che il conduttore avvii la partita.</p>
+  </section>
+
+  <!-- Partita -->
+  <section id="game" class="panel" hidden>
+    <div id="turn" class="turn"></div>
+    <div id="board" class="mini-board"></div>
+
+    <div id="actions" hidden>
+      <!-- Scelta dell'azione -->
+      <div id="choose" class="choose">
+        <div id="spin" class="spin" role="button">⟳ GIRA<br><small>tocca o scorri</small></div>
+        <button id="open-vowel">Compra vocale (500 €)</button>
+        <button id="open-solve">Risolvi</button>
+      </div>
+      <!-- Tastiere -->
+      <div id="consonants" class="keys" hidden></div>
+      <div id="vowels" class="keys vowels" hidden></div>
+      <form id="solve-form" class="solve" hidden>
+        <input id="solution" autocomplete="off" placeholder="Scrivi la frase">
+        <button class="primary">Conferma</button>
+        <button type="button" id="cancel-solve">Annulla</button>
+      </form>
+      <!-- Jolly -->
+      <div id="jolly" class="jolly" hidden>
+        <p id="jolly-text"></p>
+        <button id="jolly-yes" class="primary">Usa il Jolly</button>
+        <button id="jolly-no">No</button>
+      </div>
+    </div>
+
+    <div id="host-round" class="host-round" hidden>
+      <h3>Prossimo round</h3>
+      <div class="next-round"></div>
+      <button id="next" class="primary big">Prossimo round</button>
+      <button id="end">Chiudi la partita</button>
+    </div>
+    <div id="host-over" class="host-round" hidden>
+      <button id="new-game" class="primary big">Nuova partita</button>
+    </div>
+  </section>
+
+  <p id="toast" class="toast" hidden></p>
+
+  <script src="/gioca.js"></script>
+</body>
+</html>

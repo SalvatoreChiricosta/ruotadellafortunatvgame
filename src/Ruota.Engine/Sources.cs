@@ -1,0 +1,106 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Ruota.Engine;
+
+/// <summary>Sorgente di numeri casuali: sostituibile nei test per avere spicchi prevedibili.</summary>
+public interface IRandomSource
+{
+    int Next(int maxExclusive);
+}
+
+/// <summary>Casuale crittografico: nessuno può prevedere lo spicchio osservando le estrazioni precedenti.</summary>
+public sealed class SecureRandomSource : IRandomSource
+{
+    public int Next(int maxExclusive) => RandomNumberGenerator.GetInt32(maxExclusive);
+}
+
+/// <summary>Fornisce la frase di ogni round, eventualmente di una categoria scelta.</summary>
+public interface IPuzzleSource
+{
+    /// <param name="category">Categoria voluta; null = a caso.</param>
+    Puzzle Next(string? category = null);
+}
+
+public sealed record PhraseEntry(string Category, string Text);
+
+/// <summary>
+/// Mazzo di frasi mescolato: nessuna frase si ripete finché il mazzo non è finito,
+/// e a caso non escono due round di fila della stessa categoria (se ce ne sono altre).
+/// </summary>
+public sealed class PhraseDeck : IPuzzleSource
+{
+    private readonly IReadOnlyList<PhraseEntry> _all;
+    private readonly IRandomSource _random;
+    private readonly List<PhraseEntry> _pending = [];
+    private string? _lastCategory;
+
+    public PhraseDeck(IEnumerable<PhraseEntry> phrases, IRandomSource random)
+    {
+        _all = phrases.ToArray();
+        _random = random;
+        if (_all.Count == 0) throw new ArgumentException("Serve almeno una frase.", nameof(phrases));
+    }
+
+    /// <summary>Le categorie disponibili, nell'ordine del file.</summary>
+    public IReadOnlyList<string> Categories => _all.Select(p => p.Category).Distinct().ToArray();
+
+    public Puzzle Next(string? category = null)
+    {
+        if (category is not null && !_all.Any(p => p.Category == category))
+            throw new ArgumentException($"Categoria sconosciuta: {category}", nameof(category));
+
+        var entry = category is null ? NextRandom() : NextOf(category);
+        _pending.Remove(entry);
+        _lastCategory = entry.Category;
+        return Puzzle.Create(entry.Category, entry.Text);
+    }
+
+    private PhraseEntry NextRandom()
+    {
+        if (_pending.Count == 0) Refill(_all);
+        // La prima frase di un'altra categoria; se restano solo frasi della stessa, va bene anche quella
+        return _pending.FirstOrDefault(p => p.Category != _lastCategory) ?? _pending[0];
+    }
+
+    private PhraseEntry NextOf(string category)
+    {
+        if (!_pending.Any(p => p.Category == category)) Refill(_all.Where(p => p.Category == category));
+        return _pending.First(p => p.Category == category);
+    }
+
+    private void Refill(IEnumerable<PhraseEntry> phrases)
+    {
+        // Fisher–Yates: le nuove frasi vanno in fondo, mescolate
+        var items = phrases.ToArray();
+        for (var i = items.Length - 1; i > 0; i--)
+        {
+            var j = _random.Next(i + 1);
+            (items[i], items[j]) = (items[j], items[i]);
+        }
+        _pending.AddRange(items);
+    }
+}
+
+/// <summary>Carica le frasi dal file JSON: { "categorie": [ { "nome": "...", "frasi": ["..."] } ] }.</summary>
+public static class PhraseLoader
+{
+    private sealed record FileModel(List<CategoryModel> Categorie);
+    private sealed record CategoryModel(string Nome, List<string> Frasi);
+
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+
+    public static IReadOnlyList<PhraseEntry> Load(string json)
+    {
+        var model = JsonSerializer.Deserialize<FileModel>(json, Options)
+            ?? throw new InvalidDataException("File delle frasi vuoto.");
+
+        return model.Categorie
+            .SelectMany(c => c.Frasi.Select(f => new PhraseEntry(c.Nome, f)))
+            .ToArray();
+    }
+
+    /// <summary>Le frasi che non si possono usare (non entrano nel tabellone o senza lettere).</summary>
+    public static IReadOnlyList<PhraseEntry> Invalid(IEnumerable<PhraseEntry> phrases) =>
+        phrases.Where(p => Letters.ComparisonKey(p.Text).Length == 0 || BoardLayout.TryLayout(p.Text.Trim()) is null).ToArray();
+}
