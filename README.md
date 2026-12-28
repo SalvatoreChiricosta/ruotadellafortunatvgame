@@ -22,6 +22,7 @@ apps/ruota/
 - **Vocale**: costa 500 € del round, anche se assente.
 - **Soluzione**: confronto senza maiuscole, accenti, spazi e punteggiatura; il montepremi del round va nel salvadanaio, gli altri azzerano il round.
 - Consonanti finite: si può solo comprare vocali o risolvere.
+- **Round finale** (attivo di default, si toglie in lobby): dopo l'ultimo round chi ha il salvadanaio più alto (a parità si estrae a sorte) gioca da solo. R S T L N E sono già scoperte, sceglie altre 3 consonanti e 1 vocale, poi ha 30 secondi e tentativi illimitati. Se risolve vince 10.000 €, altrimenti tiene il suo salvadanaio.
 - Round a scelta (o infiniti); vince il salvadanaio più alto.
 - Tabellone a 4 righe da 12 · 14 · 14 · 12 caselle; la frase va a capo per parole intere.
 - Lo spicchio è estratto dal server con un generatore casuale crittografico.
@@ -56,6 +57,7 @@ dotnet run --project apps/ruota/src/Ruota.Web
 | `Urls` | `http://0.0.0.0:8090` | Indirizzo del server |
 | `Ruota:Title` | `La Ruota` | Titolo mostrato su TV e telefoni |
 | `Ruota:PhrasesPath` | `frasi/frasi-it.json` | File delle frasi |
+| `Ruota:FinalSeconds` | `30` | Secondi per risolvere il round finale |
 | `Ruota:RoomIdleHours` | `6` | Ore dopo cui una stanza inattiva viene eliminata |
 
-Protocollo WebSocket (`/ws?c=CODICE`, `&role=tv` per la TV): il server invia `{"t":"state",…}` a ogni modifica (la frase solo mascherata) e `{"t":"error"}` a chi sbaglia; il telefono invia `spin`, `consonant`, `vowel`, `solve`, `jolly` e, se conduttore, `add`, `remove`, `move`, `rounds`, `start`, `next`, `end`, `lobby`.
+Protocollo WebSocket (`/ws?c=CODICE`, `&role=tv` per la TV): il server invia `{"t":"state",…}` a ogni modifica (la frase solo mascherata) e `{"t":"error"}` a chi sbaglia; il telefono invia `spin`, `consonant`, `vowel`, `solve`, `jolly`, `finalLetters` e, se conduttore, `add`, `remove`, `move`, `rounds`, `finalRound`, `start`, `next`, `final`, `end`, `lobby`.

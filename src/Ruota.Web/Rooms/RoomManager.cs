@@ -12,6 +12,9 @@ public sealed class RuotaOptions
 
     public string PhrasesPath { get; set; } = "frasi/frasi-it.json";
 
+    /// <summary>Secondi a disposizione per risolvere il round finale.</summary>
+    public int FinalSeconds { get; set; } = 30;
+
     /// <summary>Ore di inattività dopo le quali una stanza viene eliminata.</summary>
     public int RoomIdleHours { get; set; } = 6;
 }
@@ -50,7 +53,7 @@ public sealed class RoomManager
             {
                 for (var i = 0; i < span.Length; i++) span[i] = Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)];
             });
-            var room = new Room(code, _options.Title, _phrases, _random, _time);
+            var room = new Room(code, _options.Title, _phrases, _random, _time, TimeSpan.FromSeconds(_options.FinalSeconds));
             if (_rooms.TryAdd(code, room)) return room;
         }
     }

@@ -10,6 +10,12 @@ public enum GamePhase
     JollyDecision,
     /// <summary>Frase risolta: si attende il round successivo.</summary>
     RoundOver,
+    /// <summary>Round finale: il finalista sceglie le sue lettere in più.</summary>
+    FinalLetters,
+    /// <summary>Round finale: il finalista prova la soluzione, senza limite di tentativi, finché c'è tempo.</summary>
+    FinalSolve,
+    /// <summary>Round finale concluso: la frase è scoperta, si attende la classifica.</summary>
+    FinalOver,
     GameOver,
 }
 
@@ -33,6 +39,12 @@ public sealed class GameOptions
     public int VowelCost { get; init; } = 500;
 
     public Wheel Wheel { get; init; } = Wheel.Default;
+
+    /// <summary>Dopo l'ultimo round, chi ha il salvadanaio più alto gioca da solo contro il tempo.</summary>
+    public bool FinalRound { get; init; }
+
+    /// <summary>Premio aggiunto al salvadanaio se il finalista risolve in tempo.</summary>
+    public int FinalPrize { get; init; } = 10_000;
 }
 
 /// <summary>Esito di una giocata, per aggiornare TV e telefoni.</summary>
@@ -49,6 +61,11 @@ public sealed record PlayResult(
 /// </summary>
 public sealed class Game
 {
+    /// <summary>Lettere già scoperte all'inizio del round finale.</summary>
+    public const string FinalGivenLetters = "RSTLNE";
+    public const int FinalConsonants = 3;
+    public const int FinalVowels = 1;
+
     private readonly GameOptions _options;
     private readonly IPuzzleSource _puzzles;
     private readonly IRandomSource _random;
@@ -79,6 +96,15 @@ public sealed class Game
     public int CurrentIndex { get; private set; }
     public PlayerState Current => _players[CurrentIndex];
     public IReadOnlyCollection<char> CalledLetters => _called;
+
+    public int FinalPrize => _options.FinalPrize;
+
+    /// <summary>I round normali sono finiti (o sono infiniti) e il conduttore può avviare il round finale.</summary>
+    public bool CanStartFinal => _options.FinalRound && Phase == GamePhase.RoundOver
+        && (_options.Rounds is null || RoundNumber >= _options.Rounds);
+
+    /// <summary>Resta solo il round finale: non si può giocare un altro round normale.</summary>
+    public bool OnlyFinalLeft => CanStartFinal && _options.Rounds is not null;
 
     /// <summary>Ultimo spicchio estratto e la sua posizione sulla ruota (la TV anima la ruota fin lì).</summary>
     public Wedge? LastWedge { get; private set; }
@@ -174,7 +200,9 @@ public sealed class Game
         var won = Current.RoundMoney;
         foreach (var p in _players) p.RoundMoney = 0;
 
-        Phase = _options.Rounds is { } rounds && RoundNumber >= rounds ? GamePhase.GameOver : GamePhase.RoundOver;
+        // Con il round finale la partita non si chiude: si attende che il conduttore lo avvii
+        var lastRound = _options.Rounds is { } rounds && RoundNumber >= rounds;
+        Phase = lastRound && !_options.FinalRound ? GamePhase.GameOver : GamePhase.RoundOver;
         return new PlayResult(TurnLoss.None, Earned: won, RoundWon: true);
     }
 
@@ -203,6 +231,7 @@ public sealed class Game
     public void StartNextRound(string? category = null, Puzzle? puzzle = null)
     {
         if (Phase != GamePhase.RoundOver) throw new GameRuleException("Il round non è finito.");
+        if (OnlyFinalLeft) throw new GameRuleException("I round sono finiti: resta il round finale.");
 
         RoundNumber++;
         _puzzle = puzzle ?? _puzzles.Next(category);
@@ -214,10 +243,71 @@ public sealed class Game
         Phase = GamePhase.ChooseAction;
     }
 
-    /// <summary>Chiude la partita (per i round infiniti), solo a round finito.</summary>
+    // ---------- Round finale ----------
+
+    /// <summary>
+    /// Avvia il round finale: gioca il salvadanaio più alto (a parità si estrae a sorte),
+    /// con R S T L N E già scoperte.
+    /// </summary>
+    public void StartFinal(string? category = null, Puzzle? puzzle = null)
+    {
+        if (!CanStartFinal) throw new GameRuleException("Il round finale non si può avviare adesso.");
+
+        var leaders = Leaders();
+        var finalist = leaders.Count == 1 ? leaders[0] : leaders[_random.Next(leaders.Count)];
+        CurrentIndex = _players.IndexOf(finalist);
+
+        _puzzle = puzzle ?? _puzzles.Next(category);
+        _called.Clear();
+        LastWedge = null;
+        LastWedgeIndex = null;
+        foreach (var letter in FinalGivenLetters) RevealCalled(letter);
+        Phase = GamePhase.FinalLetters;
+    }
+
+    /// <summary>Il finalista sceglie in un colpo solo 3 consonanti e 1 vocale, diverse da quelle già scoperte.</summary>
+    public PlayResult ChooseFinalLetters(Guid playerId, IEnumerable<char> letters)
+    {
+        EnsureTurn(playerId, GamePhase.FinalLetters);
+
+        var chosen = letters.Select(Letters.BaseLetter).OfType<char>().Distinct().ToArray();
+        if (chosen.Count(Letters.IsConsonant) != FinalConsonants || chosen.Count(Letters.IsVowel) != FinalVowels)
+            throw new GameRuleException($"Scegli {FinalConsonants} consonanti e {FinalVowels} vocale.");
+        if (chosen.Any(_called.Contains))
+            throw new GameRuleException("Hai scelto una lettera già scoperta.");
+
+        var found = chosen.Sum(RevealCalled);
+        Phase = GamePhase.FinalSolve;
+        return new PlayResult(TurnLoss.None, found);
+    }
+
+    /// <summary>Tentativo di soluzione nel round finale: se è sbagliato si può riprovare.</summary>
+    public PlayResult SolveFinal(Guid playerId, string answer)
+    {
+        EnsureTurn(playerId, GamePhase.FinalSolve);
+        if (!_puzzle.IsSolution(answer)) return new PlayResult(TurnLoss.WrongSolution);
+
+        _puzzle.RevealAll();
+        Current.TotalMoney += _options.FinalPrize;
+        Phase = GamePhase.FinalOver;
+        return new PlayResult(TurnLoss.None, Earned: _options.FinalPrize, RoundWon: true);
+    }
+
+    /// <summary>Tempo scaduto: niente premio, il salvadanaio resta com'era. Il tempo lo misura il server.</summary>
+    public void ExpireFinal()
+    {
+        if (Phase != GamePhase.FinalSolve) throw new GameRuleException("Il round finale non è in corso.");
+        _puzzle.RevealAll();
+        Phase = GamePhase.FinalOver;
+    }
+
+    /// <summary>
+    /// Chiude la partita a fine round o dopo il round finale. Si può chiudere anche mentre il finalista
+    /// sceglie le lettere, perché quella fase non ha un tempo limite (es. telefono scollegato).
+    /// </summary>
     public void EndGame()
     {
-        if (Phase != GamePhase.RoundOver) throw new GameRuleException("Si può chiudere solo a fine round.");
+        if (Phase is not (GamePhase.RoundOver or GamePhase.FinalLetters or GamePhase.FinalOver)) throw new GameRuleException("Si può chiudere solo a fine round.");
         Phase = GamePhase.GameOver;
     }
 
@@ -234,6 +324,12 @@ public sealed class Game
     {
         if (Phase != expected) throw new GameRuleException("Azione non permessa in questo momento.");
         if (Current.Id != playerId) throw new GameRuleException("Non è il tuo turno.");
+    }
+
+    private int RevealCalled(char letter)
+    {
+        _called.Add(letter);
+        return _puzzle.Reveal(letter);
     }
 
     private PlayResult LoseTurn(TurnLoss loss)

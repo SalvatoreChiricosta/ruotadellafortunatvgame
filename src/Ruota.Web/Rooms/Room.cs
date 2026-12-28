@@ -49,14 +49,19 @@ public sealed class Room
     private PhraseEntry? _nextPhrase; // frase esatta scelta o scritta dal conduttore
     private int _eventSeq;
     private object? _lastEvent;
+    private bool _finalRound = true;
+    private readonly TimeSpan _finalTime;
+    private DateTimeOffset _finalDeadline;
+    private ITimer? _finalTimer;
 
-    public Room(string code, string title, IReadOnlyList<PhraseEntry> phrases, IRandomSource random, TimeProvider time)
+    public Room(string code, string title, IReadOnlyList<PhraseEntry> phrases, IRandomSource random, TimeProvider time, TimeSpan finalTime)
     {
         Code = code;
         _title = title;
         _phrases = phrases;
         _random = random;
         Time = time;
+        _finalTime = finalTime;
         LastActivity = time.GetUtcNow();
     }
 
@@ -160,6 +165,12 @@ public sealed class Room
                     _rounds = msg.Rounds is >= 0 and <= 20 ? msg.Rounds.Value : _rounds;
                     break;
 
+                case "finalRound":
+                    RequireHost(seat);
+                    RequireLobby();
+                    _finalRound = msg.Use;
+                    break;
+
                 case "plays":
                     RequireHost(seat);
                     RequireLobby();
@@ -210,7 +221,7 @@ public sealed class Room
                     RequireLobby();
                     var playing = _seats.Where(s => s.Plays).ToList();
                     if (playing.Count < 1) throw new GameRuleException("Serve almeno un giocatore.");
-                    var options = new GameOptions { Rounds = _rounds == 0 ? null : _rounds };
+                    var options = new GameOptions { Rounds = _rounds == 0 ? null : _rounds, FinalRound = _finalRound };
                     _game = new Game(
                         playing.Select(s => new PlayerState(s.Id, s.Name)),
                         options,
@@ -256,6 +267,11 @@ public sealed class Room
                     {
                         var game = RequireGame();
                         var actor = Actor(seat, msg.As);
+                        if (game.Phase == GamePhase.FinalSolve)
+                        {
+                            SolveFinal(game, actor, msg.Text ?? "");
+                            break;
+                        }
                         var result = game.Solve(actor, msg.Text ?? "");
                         Event(result.RoundWon
                             ? new { kind = "solved", player = actor, earned = result.Earned }
@@ -279,6 +295,28 @@ public sealed class Room
                     Event(new { kind = "round" });
                     break;
 
+                case "final":
+                    {
+                        RequireHost(seat);
+                        var game = RequireGame();
+                        // Controllo prima di consumare la frase scelta dal conduttore
+                        if (!game.CanStartFinal) throw new GameRuleException("Il round finale non si può avviare adesso.");
+                        game.StartFinal(_nextCategory, TakeNextPuzzle());
+                        _nextCategory = null;
+                        Event(new { kind = "final", player = game.Current.Id });
+                        break;
+                    }
+
+                case "finalLetters":
+                    {
+                        var game = RequireGame();
+                        var actor = Actor(seat, msg.As);
+                        var result = game.ChooseFinalLetters(actor, msg.Text ?? "");
+                        StartFinalTimer(game);
+                        Event(new { kind = "finalLetters", player = actor, found = result.LettersFound });
+                        break;
+                    }
+
                 case "end":
                     RequireHost(seat);
                     RequireGame().EndGame();
@@ -297,6 +335,61 @@ public sealed class Room
                     throw new GameRuleException("Comando sconosciuto.");
             }
         }
+    }
+
+    // ---------- Tempo del round finale ----------
+
+    private void SolveFinal(Game game, Guid actor, string answer)
+    {
+        // Il timer può scattare con un attimo di ritardo: fa fede la scadenza
+        if (Time.GetUtcNow() >= _finalDeadline)
+        {
+            ExpireFinal(game);
+            return;
+        }
+
+        var result = game.SolveFinal(actor, answer);
+        if (result.RoundWon)
+        {
+            StopFinalTimer();
+            Event(new { kind = "finalWon", player = actor, earned = result.Earned });
+        }
+        else
+        {
+            Event(new { kind = "finalWrong", player = actor });
+        }
+    }
+
+    private void StartFinalTimer(Game game)
+    {
+        StopFinalTimer();
+        _finalDeadline = Time.GetUtcNow() + _finalTime;
+        _finalTimer = Time.CreateTimer(_ => _ = OnFinalTimeoutAsync(game), null, _finalTime, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task OnFinalTimeoutAsync(Game game)
+    {
+        lock (_lock)
+        {
+            // Nel frattempo la frase può essere stata risolta
+            if (_game != game || game.Phase != GamePhase.FinalSolve) return;
+            ExpireFinal(game);
+        }
+
+        await BroadcastAsync();
+    }
+
+    private void ExpireFinal(Game game)
+    {
+        StopFinalTimer();
+        game.ExpireFinal();
+        Event(new { kind = "finalLost", player = game.Current.Id });
+    }
+
+    private void StopFinalTimer()
+    {
+        _finalTimer?.Dispose();
+        _finalTimer = null;
     }
 
     // ---------- Stato inviato a TV e telefoni ----------
@@ -325,6 +418,14 @@ public sealed class Room
             title = _title,
             phase = game is null ? "Lobby" : game.Phase.ToString(),
             rounds = _rounds,
+            finalRound = _finalRound,
+            canStartFinal = game?.CanStartFinal ?? false,
+            onlyFinalLeft = game?.OnlyFinalLeft ?? false,
+            finalPrize = game?.FinalPrize,
+            // Tempo rimasto e non ora di scadenza: gli orologi di TV e telefoni possono essere sfasati
+            finalMsLeft = game is { Phase: GamePhase.FinalSolve }
+                ? Math.Max(0, (long)(_finalDeadline - Time.GetUtcNow()).TotalMilliseconds)
+                : (long?)null,
             categories = Categories,
             nextCategory = _nextCategory,
             // Solo il conduttore vede l'elenco delle frasi e quella scelta per il prossimo round

@@ -21,6 +21,7 @@ let lastSeq = 0;
 let wheelBuilt = false;
 let rotation = 0;
 let previousBoard = "";
+let countdownTimer = null;
 
 // ---------- Stanza ----------
 
@@ -68,11 +69,13 @@ function render(s) {
   $("lobby").hidden = !inLobby;
   $("game").hidden = inLobby || over;
   $("over").hidden = !over;
+  renderFinal(s);
 
   if (inLobby) return renderLobby(s);
   if (over) return renderOver(s);
 
-  $("round").textContent = s.totalRounds ? `Round ${s.round} di ${s.totalRounds}` : `Round ${s.round}`;
+  $("round").textContent = isFinal(s) ? "Round finale"
+    : s.totalRounds ? `Round ${s.round} di ${s.totalRounds}` : `Round ${s.round}`;
   $("category").textContent = s.category ?? "";
   if (!wheelBuilt) buildWheel(s.wheel);
   renderBoard(s);
@@ -140,6 +143,34 @@ function renderScores(s) {
     li.querySelector(".name").textContent = p.name;
     return li;
   }));
+}
+
+const isFinal = (s) => ["FinalLetters", "FinalSolve", "FinalOver"].includes(s.phase);
+
+function renderFinal(s) {
+  clearInterval(countdownTimer);
+  const final = isFinal(s);
+  $("final-panel").hidden = !final;
+  $("wheel-wrap").hidden = final;
+  if (!final) return;
+
+  $("final-name").textContent = s.players.find((p) => p.id === s.currentId)?.name ?? "";
+  $("final-prize").textContent = `Premio ${euro(s.finalPrize)}`;
+
+  const el = $("countdown");
+  if (s.phase !== "FinalSolve") {
+    el.textContent = "";
+    return;
+  }
+  // Solo grafica: la scadenza vera la decide il server
+  const end = performance.now() + s.finalMsLeft;
+  const tick = () => {
+    const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+    el.textContent = seconds;
+    el.classList.toggle("hurry", seconds <= 5);
+  };
+  tick();
+  countdownTimer = setInterval(tick, 200);
 }
 
 function renderOver(s) {
@@ -236,6 +267,21 @@ function handleEvent(s) {
       break;
     case "jolly":
       msg.textContent = d.used ? `${playerName(d.player)} usa il Jolly!` : `Tocca a ${playerName(s.currentId)}`;
+      break;
+    case "final":
+      msg.textContent = `${playerName(d.player)} sceglie 3 consonanti e 1 vocale`;
+      break;
+    case "finalLetters":
+      msg.textContent = d.found > 0 ? `${d.found} caselle scoperte: qual è la frase?` : "Nessuna lettera in più: qual è la frase?";
+      break;
+    case "finalWrong":
+      msg.textContent = "Soluzione sbagliata, riprova!";
+      break;
+    case "finalWon":
+      msg.textContent = `${playerName(d.player)} vince il round finale! +${euro(d.earned)}`;
+      break;
+    case "finalLost":
+      msg.textContent = "Tempo scaduto!";
       break;
     case "solved":
       msg.textContent = `${playerName(d.player)} risolve! +${euro(d.earned)}`;

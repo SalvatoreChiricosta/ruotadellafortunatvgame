@@ -99,6 +99,8 @@ form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .keys button { padding: 0.9rem 0; font-size: 1.25rem; font-weight: 800; }
 .keys .back { grid-column: 1 / -1; font-size: 1rem; font-weight: 400; }
 
+.keys button.picked { background: #f4c542; color: #111; }
+
 .solve input { flex: 1 1 100%; font-size: 1.1rem; }
 .solve button { flex: 1; }
 

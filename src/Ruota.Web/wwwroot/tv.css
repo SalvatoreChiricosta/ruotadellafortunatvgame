@@ -133,6 +133,14 @@ h1 {
 }
 .wedge-label { margin-top: 1vh; font-size: 4vh; font-weight: 800; color: var(--gold); min-height: 5vh; }
 
+/* Round finale: al posto della ruota c'è il conto alla rovescia */
+.final-panel { text-align: center; }
+.final-title { font-size: 4vh; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+.final-name { font-size: 6vh; font-weight: 800; margin: 1vh 0; }
+.final-prize { font-size: 4vh; font-weight: 800; color: var(--gold); }
+.countdown { font-size: 24vh; line-height: 1.1; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; min-height: 27vh; }
+.countdown.hurry { color: #ff5964; }
+
 /* Punteggi */
 .scores {
   display: flex;

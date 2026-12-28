@@ -40,6 +40,7 @@
         </select>
       </label>
       <label class="row check"><input type="checkbox" id="host-plays"> Gioco anche io (togli la spunta se scegli tu le frasi)</label>
+      <label class="row check"><input type="checkbox" id="final-round"> Round finale contro il tempo per chi è in testa</label>
       <h3>Primo round</h3>
       <div class="next-round"></div>
       <button id="start" class="primary big">Inizia la partita</button>
@@ -67,6 +68,12 @@
         <button class="primary">Conferma</button>
         <button type="button" id="cancel-solve">Annulla</button>
       </form>
+      <!-- Round finale: 3 consonanti e 1 vocale -->
+      <div id="final-letters" hidden>
+        <p id="final-hint" class="hint"></p>
+        <div id="final-keys" class="keys"></div>
+        <button id="final-confirm" class="primary big">Scopri le lettere</button>
+      </div>
       <!-- Jolly -->
       <div id="jolly" class="jolly" hidden>
         <p id="jolly-text"></p>
@@ -76,10 +83,14 @@
     </div>
 
     <div id="host-round" class="host-round" hidden>
-      <h3>Prossimo round</h3>
+      <h3 id="next-title">Prossimo round</h3>
       <div class="next-round"></div>
       <button id="next" class="primary big">Prossimo round</button>
+      <button id="start-final" class="primary big">Vai al round finale</button>
       <button id="end">Chiudi la partita</button>
+    </div>
+    <div id="host-final" class="host-round" hidden>
+      <button id="end-final" class="primary big"></button>
     </div>
     <div id="host-over" class="host-round" hidden>
       <button id="new-game" class="primary big">Nuova partita</button>

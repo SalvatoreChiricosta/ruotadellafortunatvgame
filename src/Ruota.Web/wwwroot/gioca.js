@@ -7,6 +7,8 @@ const euro = (n) => `${(n ?? 0).toLocaleString("it-IT")} €`;
 
 const CONSONANTS = "BCDFGHJKLMNPQRSTVWXYZ";
 const VOWELS = "AEIOU";
+const FINAL_CONSONANTS = 3;
+const FINAL_VOWELS = 1;
 
 const LOSS_TEXT = {
   WrongConsonant: "la consonante non c'è",
@@ -24,6 +26,7 @@ let socket = null;
 let state = null;
 let panel = "choose"; // choose | vowels | solve
 let retryDelay = 1000;
+let finalPick = []; // lettere selezionate per il round finale, non ancora confermate
 
 // ---------- Collegamento ----------
 
@@ -111,7 +114,11 @@ function render(s) {
   if (inLobby) return renderLobby(s);
 
   // A ogni cambio di fase si torna alla scelta dell'azione
-  if (previousPhase !== s.phase) panel = "choose";
+  if (previousPhase !== s.phase) {
+    panel = "choose";
+    finalPick = [];
+    if (s.phase === "FinalSolve") $("solution").value = "";
+  }
   renderGame(s);
 }
 
@@ -189,6 +196,7 @@ function renderLobby(s) {
   $("host-lobby").hidden = !host;
   $("wait-lobby").hidden = host;
   $("rounds").value = String(s.rounds);
+  $("final-round").checked = s.finalRound;
 
   $("players").replaceChildren(...s.players.map((p, i) => {
     const li = document.createElement("li");
@@ -217,11 +225,13 @@ function renderLobby(s) {
 
 function renderGame(s) {
   const cur = current();
-  const roundText = s.totalRounds ? `Round ${s.round}/${s.totalRounds}` : `Round ${s.round}`;
+  const isFinal = ["FinalLetters", "FinalSolve", "FinalOver"].includes(s.phase);
+  const roundText = isFinal ? "Round finale" : s.totalRounds ? `Round ${s.round}/${s.totalRounds}` : `Round ${s.round}`;
   $("turn").innerHTML = "";
   const turnLine = document.createElement("div");
   turnLine.textContent = s.phase === "GameOver" ? "Partita finita!"
     : s.phase === "RoundOver" ? "Frase risolta!"
+    : s.phase === "FinalOver" ? "Round finale concluso!"
     : myTurn() ? (actingForLocal() ? `Tocca a ${cur.name} (giochi tu per lui)` : "Tocca a te!")
     : `Tocca a ${cur?.name ?? ""}`;
   const small = document.createElement("small");
@@ -236,11 +246,18 @@ function renderGame(s) {
   }
   $("board").textContent = rows.filter((r) => r.trim()).join("\n");
 
-  const acting = myTurn() && ["ChooseAction", "CallConsonant", "JollyDecision"].includes(s.phase);
+  const acting = myTurn() && ["ChooseAction", "CallConsonant", "JollyDecision", "FinalLetters", "FinalSolve"].includes(s.phase);
   $("actions").hidden = !acting;
   $("host-round").hidden = !(s.you?.host && s.phase === "RoundOver");
   if (s.you?.host && s.phase === "RoundOver") renderNextRound(s);
+  $("next-title").textContent = s.onlyFinalLeft ? "Round finale" : "Prossimo round";
+  $("next").hidden = s.onlyFinalLeft;
+  $("start-final").hidden = !s.canStartFinal;
   $("end").hidden = !!s.totalRounds;
+  // Se il finalista si scollega mentre sceglie le lettere, il conduttore può chiudere
+  const finalistGone = s.phase === "FinalLetters" && !cur?.online;
+  $("host-final").hidden = !(s.you?.host && (s.phase === "FinalOver" || finalistGone));
+  $("end-final").textContent = finalistGone ? "Finalista scollegato: chiudi la partita" : "Classifica finale";
   $("host-over").hidden = !(s.you?.host && s.phase === "GameOver");
   if (!acting) return;
 
@@ -248,13 +265,16 @@ function renderGame(s) {
   const show = (id, visible) => { $(id).hidden = !visible; };
   show("choose", s.phase === "ChooseAction" && panel === "choose");
   show("vowels", s.phase === "ChooseAction" && panel === "vowels");
-  show("solve-form", s.phase === "ChooseAction" && panel === "solve");
+  show("solve-form", (s.phase === "ChooseAction" && panel === "solve") || s.phase === "FinalSolve");
+  show("cancel-solve", s.phase !== "FinalSolve");
+  show("final-letters", s.phase === "FinalLetters");
   show("consonants", s.phase === "CallConsonant");
   show("jolly", s.phase === "JollyDecision");
 
   $("spin").classList.toggle("disabled", !s.canSpin);
   $("open-vowel").disabled = player.roundMoney < s.vowelCost;
 
+  if (s.phase === "FinalLetters") renderFinalKeys();
   if (s.phase === "CallConsonant") renderKeys("consonants", CONSONANTS, "consonant", false);
   if (panel === "vowels") renderKeys("vowels", VOWELS, "vowel", true);
   if (s.phase === "JollyDecision") {
@@ -278,6 +298,29 @@ function renderKeys(containerId, letters, action, withBack) {
     keys.push(back);
   }
   $(containerId).replaceChildren(...keys);
+}
+
+// Round finale: si selezionano le lettere e si confermano tutte insieme
+function renderFinalKeys() {
+  const isVowel = (l) => VOWELS.includes(l);
+  const consonants = finalPick.filter((l) => !isVowel(l)).length;
+  const vowels = finalPick.length - consonants;
+
+  $("final-keys").replaceChildren(...[...CONSONANTS, ...VOWELS].map((l) => {
+    const picked = finalPick.includes(l);
+    const full = isVowel(l) ? vowels >= FINAL_VOWELS : consonants >= FINAL_CONSONANTS;
+    const b = document.createElement("button");
+    b.textContent = l;
+    b.classList.toggle("picked", picked);
+    b.disabled = state.called.includes(l) || (full && !picked);
+    b.onclick = () => {
+      finalPick = picked ? finalPick.filter((x) => x !== l) : [...finalPick, l];
+      renderFinalKeys();
+    };
+    return b;
+  }));
+  $("final-hint").textContent = `Consonanti ${consonants}/${FINAL_CONSONANTS} · Vocali ${vowels}/${FINAL_VOWELS}. Dopo la conferma parte il tempo.`;
+  $("final-confirm").disabled = consonants < FINAL_CONSONANTS || vowels < FINAL_VOWELS;
 }
 
 // ---------- Azioni ----------
@@ -304,6 +347,8 @@ $("solve-form").addEventListener("submit", (e) => {
   panel = "choose";
 });
 
+$("final-confirm").onclick = () => send({ t: "finalLetters", text: finalPick.join("") });
+
 $("jolly-yes").onclick = () => send({ t: "jolly", use: true });
 $("jolly-no").onclick = () => send({ t: "jolly", use: false });
 
@@ -317,9 +362,12 @@ $("add-form").addEventListener("submit", (e) => {
 });
 $("rounds").onchange = () => send({ t: "rounds", rounds: Number($("rounds").value) });
 $("start").onclick = () => send({ t: "start" });
+$("final-round").onchange = (e) => send({ t: "finalRound", use: e.target.checked });
 $("host-plays").onchange = (e) => send({ t: "plays", use: e.target.checked });
 $("next").onclick = () => send({ t: "next" });
+$("start-final").onclick = () => send({ t: "final" });
 $("end").onclick = () => send({ t: "end" });
+$("end-final").onclick = () => send({ t: "end" });
 $("new-game").onclick = () => send({ t: "lobby" });
 
 // ---------- Avvio ----------
