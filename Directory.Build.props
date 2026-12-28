@@ -1,0 +1,6 @@
+<Project>
+  <!-- Nei binari pubblicati i percorsi dei sorgenti sono relativi al repository, non al PC che compila -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+  </PropertyGroup>
+</Project>

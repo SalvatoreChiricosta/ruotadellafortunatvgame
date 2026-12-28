@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RootNamespace>Ruota.Web</RootNamespace>
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +17,14 @@
 
   <ItemGroup>
     <None Include="..\..\frasi\frasi-it.json" Link="frasi\frasi-it.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- L'eseguibile unico si avvia con un doppio clic: apre il browser e non chiude la finestra sugli errori -->
+  <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <RuntimeHostConfigurationOption Include="Ruota.Desktop" Value="true" />
+    <!-- L'SDK Web lascia i Content fuori dall'eseguibile: come None entrano anche pagine e impostazioni -->
+    <Content Remove="wwwroot\**;appsettings.json" />
+    <None Include="wwwroot\**;appsettings.json" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

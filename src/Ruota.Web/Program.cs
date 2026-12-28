@@ -1,9 +1,19 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using QRCoder;
 using Ruota.Web;
 using Ruota.Web.Rooms;
 
-var builder = WebApplication.CreateBuilder(args);
+// Attivo solo nell'eseguibile unico per Windows (vedi Ruota.Web.csproj)
+var desktop = AppContext.TryGetSwitch("Ruota.Desktop", out var isDesktop) && isDesktop;
+if (desktop) Console.OutputEncoding = System.Text.Encoding.UTF8; // accenti leggibili nella finestra
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    // Pagine e impostazioni stanno dove l'eseguibile si estrae, non nella cartella da cui è avviato
+    ContentRootPath = desktop ? AppContext.BaseDirectory : null,
+});
 
 builder.Services.Configure<RuotaOptions>(builder.Configuration.GetSection("Ruota"));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -74,6 +84,29 @@ app.Lifetime.ApplicationStarted.Register(() =>
 {
     if (LanAddress.OpenPort(app.Urls) is { } port && LanAddress.Find() is { } ip)
         app.Logger.LogInformation("Da tutti i dispositivi della rete: http://{Ip}:{Port}", ip, port);
+
+    if (desktop && app.Configuration.GetValue("Ruota:OpenBrowser", true) && LanAddress.OpenPort(app.Urls) is { } localPort)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo($"http://localhost:{localPort}/tv") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogWarning(ex, "Browser non aperto: apri a mano http://localhost:{Port}/tv", localPort);
+        }
+    }
 });
 
-app.Run();
+try
+{
+    app.Run();
+}
+catch (IOException ex) when (desktop)
+{
+    // Di solito la porta è occupata perché il gioco è già aperto: senza pausa la finestra sparirebbe subito
+    Console.Error.WriteLine($"Avvio non riuscito: {ex.Message}");
+    Console.Error.WriteLine("Il gioco è già aperto in un'altra finestra? Premi Invio per chiudere.");
+    Console.ReadLine();
+    Environment.ExitCode = 1;
+}
