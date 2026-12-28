@@ -50,7 +50,7 @@ dotnet test apps/ruota/tests/Ruota.Engine.Tests
 dotnet run --project apps/ruota/src/Ruota.Web
 ```
 
-- TV: `http://<IP>:8090/tv` crea una stanza e mostra il QR.
+- TV: `http://<IP>:8090/tv` crea una stanza e mostra il QR. Il browser blocca l'audio finché non si fa un clic o si preme un tasto: usare **Attiva i suoni** in alto a destra (lo stesso pulsante poi toglie e rimette il volume).
 - Telefoni: inquadrano il QR (`/gioca?c=CODICE`). Il primo è il conduttore: ordina i giocatori, aggiunge chi non ha il telefono, sceglie i round e avvia.
 
 | Chiave | Default | Descrizione |

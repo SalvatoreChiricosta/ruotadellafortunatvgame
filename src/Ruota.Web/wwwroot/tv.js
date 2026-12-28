@@ -22,6 +22,7 @@ let wheelBuilt = false;
 let rotation = 0;
 let previousBoard = "";
 let countdownTimer = null;
+let lastBeep = null; // ultimo secondo del conto alla rovescia già suonato
 
 // ---------- Stanza ----------
 
@@ -60,6 +61,7 @@ function connect(code) {
 // ---------- Disegno ----------
 
 function render(s) {
+  const previous = state;
   state = s;
   document.title = s.title;
   $("title").textContent = s.title;
@@ -71,8 +73,14 @@ function render(s) {
   $("over").hidden = !over;
   renderFinal(s);
 
-  if (inLobby) return renderLobby(s);
-  if (over) return renderOver(s);
+  if (inLobby) {
+    if (previous?.phase === "Lobby" && s.players.length > previous.players.length) sound.play("join");
+    return renderLobby(s);
+  }
+  if (over) {
+    if (previous && previous.phase !== "GameOver") sound.play("victory");
+    return renderOver(s);
+  }
 
   $("round").textContent = isFinal(s) ? "Round finale"
     : s.totalRounds ? `Round ${s.round} di ${s.totalRounds}` : `Round ${s.round}`;
@@ -160,6 +168,7 @@ function renderFinal(s) {
   const el = $("countdown");
   if (s.phase !== "FinalSolve") {
     el.textContent = "";
+    lastBeep = null;
     return;
   }
   // Solo grafica: la scadenza vera la decide il server
@@ -168,6 +177,10 @@ function renderFinal(s) {
     const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
     el.textContent = seconds;
     el.classList.toggle("hurry", seconds <= 5);
+    if (seconds > 0 && seconds <= 10 && seconds !== lastBeep) {
+      lastBeep = seconds;
+      sound.play("tick", seconds <= 5);
+    }
   };
   tick();
   countdownTimer = setInterval(tick, 200);
@@ -220,11 +233,34 @@ function spinTo(index, count) {
   const center = (index + 0.5) * slice;
   const target = (360 - center) % 360;
   const current = ((rotation % 360) + 360) % 360;
-  rotation += 5 * 360 + ((target - current + 360) % 360);
+  const delta = 5 * 360 + ((target - current + 360) % 360);
+  sound.play("spin", wheelTicks(rotation, delta, slice));
+  rotation += delta;
   $("wheel").style.transform = `rotate(${rotation}deg)`;
 }
 
-// ---------- Eventi (animazioni e messaggi) ----------
+// ---------- Eventi (animazioni, messaggi e suoni) ----------
+
+function playEvent(d) {
+  switch (d.kind) {
+    case "start":
+    case "round": return sound.play("start");
+    case "wedge":
+      return sound.play(d.loss === "Bankrupt" ? "bankrupt" : d.loss === "Pass" ? "pass" : d.label === "JOLLY" ? "jolly" : "money");
+    case "letter":
+      if (d.loss !== "None") return sound.play("wrong");
+      return d.jolly ? sound.play("jolly") : sound.play("letters", d.found);
+    case "wrong":
+    case "finalWrong": return sound.play("wrong");
+    case "jolly": return sound.play(d.used ? "jolly" : "pass");
+    case "skip": return sound.play("pass");
+    case "solved": return sound.play("solved");
+    case "final": return sound.play("final");
+    case "finalLetters": return d.found > 0 ? sound.play("letters", d.found) : sound.play("wrong");
+    case "finalWon": return sound.play("victory");
+    case "finalLost": return sound.play("timeUp");
+  }
+}
 
 function playerName(id) {
   return state.players.find((p) => p.id === id)?.name ?? "";
@@ -238,6 +274,7 @@ function handleEvent(s) {
   if (first) return; // TV aperta a partita in corso: niente animazioni arretrate
 
   const d = ev.data;
+  playEvent(d);
   const msg = $("message");
   const wedge = $("wedge");
 

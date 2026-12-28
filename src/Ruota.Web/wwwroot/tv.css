@@ -37,7 +37,20 @@ h1 {
   text-transform: uppercase;
 }
 
-.round { font-size: 3vh; color: var(--muted); }
+.round { font-size: 3vh; color: var(--muted); margin-left: auto; }
+
+.sound {
+  margin-left: 2vw;
+  padding: 0.8vh 1.2vw;
+  font: inherit;
+  font-size: 2.2vh;
+  color: var(--muted);
+  background: var(--panel);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.sound.attention { color: var(--ink); border-color: var(--gold); }
 
 /* ---------- Lobby ---------- */
 .lobby {
@@ -117,7 +130,7 @@ h1 {
   font-weight: 600;
 }
 
-/* Ruota: il puntatore è in alto, la ruota gira sotto. Durata legata a SpinTime in Room.cs */
+/* Ruota: il puntatore è in alto, la ruota gira sotto. Durata legata a SpinTime in Room.cs, durata e curva a wheelTicks in suoni.js */
 .wheel-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
 .wheel { width: min(42vw, 62vh); height: min(42vw, 62vh); transition: transform 5s cubic-bezier(0.12, 0.75, 0.18, 1); }
 .wheel text { font-weight: 800; fill: #fff; font-size: 7px; }
