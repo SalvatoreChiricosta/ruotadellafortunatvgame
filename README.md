@@ -1,4 +1,4 @@
-# ruota
+# La Ruota Della Fortuna
 
 Party game a quiz con ruota e tabellone: la TV mostra ruota, tabellone e punteggi, ogni giocatore usa il proprio telefono come controller.
 
