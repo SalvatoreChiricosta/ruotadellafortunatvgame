@@ -40,7 +40,11 @@ public sealed class PhraseDeck : IPuzzleSource
         _all = phrases.ToArray();
         _random = random;
         if (_all.Count == 0) throw new ArgumentException("Serve almeno una frase.", nameof(phrases));
+        Refill(_all);
     }
+
+    /// <summary>Toglie dal mazzo una frase già giocata perché scelta dal conduttore.</summary>
+    public void MarkUsed(string text) => _pending.RemoveAll(p => p.Text == text);
 
     /// <summary>Le categorie disponibili, nell'ordine del file.</summary>
     public IReadOnlyList<string> Categories => _all.Select(p => p.Category).Distinct().ToArray();

@@ -103,8 +103,8 @@ public sealed class Game
     public bool CanStartFinal => _options.FinalRound && Phase == GamePhase.RoundOver
         && (_options.Rounds is null || RoundNumber >= _options.Rounds);
 
-    /// <summary>Resta solo il round finale: non si può giocare un altro round normale.</summary>
-    public bool OnlyFinalLeft => CanStartFinal && _options.Rounds is not null;
+    /// <summary>L'ultimo round è stato risolto: restano solo il round finale (se attivo) e la classifica.</summary>
+    public bool RoundsFinished => Phase == GamePhase.RoundOver && RoundNumber >= _options.Rounds;
 
     /// <summary>Ultimo spicchio estratto e la sua posizione sulla ruota (la TV anima la ruota fin lì).</summary>
     public Wedge? LastWedge { get; private set; }
@@ -200,9 +200,8 @@ public sealed class Game
         var won = Current.RoundMoney;
         foreach (var p in _players) p.RoundMoney = 0;
 
-        // Con il round finale la partita non si chiude: si attende che il conduttore lo avvii
-        var lastRound = _options.Rounds is { } rounds && RoundNumber >= rounds;
-        Phase = lastRound && !_options.FinalRound ? GamePhase.GameOver : GamePhase.RoundOver;
+        // Anche dopo l'ultimo round: la frase resta visibile finché il conduttore non va avanti
+        Phase = GamePhase.RoundOver;
         return new PlayResult(TurnLoss.None, Earned: won, RoundWon: true);
     }
 
@@ -225,13 +224,27 @@ public sealed class Game
     }
 
     /// <summary>
+    /// Salta il turno del giocatore corrente (es. telefono scollegato). Come Passa: i soldi restano e il Jolly
+    /// non si usa. Se però una perdita era in attesa della decisione sul Jolly, si applica.
+    /// </summary>
+    public void SkipTurn()
+    {
+        if (Phase is not (GamePhase.ChooseAction or GamePhase.CallConsonant or GamePhase.JollyDecision))
+            throw new GameRuleException("Non c'è un turno da saltare.");
+
+        var loss = PendingLoss == TurnLoss.None ? TurnLoss.Pass : PendingLoss;
+        PendingLoss = TurnLoss.None;
+        ApplyLoss(loss);
+    }
+
+    /// <summary>
     /// Passa al round successivo dopo una frase risolta.
     /// puzzle = frase scelta o scritta dal conduttore; altrimenti dal mazzo, della categoria indicata (null = a caso).
     /// </summary>
     public void StartNextRound(string? category = null, Puzzle? puzzle = null)
     {
         if (Phase != GamePhase.RoundOver) throw new GameRuleException("Il round non è finito.");
-        if (OnlyFinalLeft) throw new GameRuleException("I round sono finiti: resta il round finale.");
+        if (RoundsFinished) throw new GameRuleException("I round sono finiti.");
 
         RoundNumber++;
         _puzzle = puzzle ?? _puzzles.Next(category);

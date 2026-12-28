@@ -283,7 +283,73 @@ public class GameTests
         Assert.Equal(2, game.RoundNumber);
 
         game.Solve(b.Id, "la vita è bella");
+        // L'ultima frase resta visibile finché il conduttore non passa alla classifica
+        Assert.Equal(GamePhase.RoundOver, game.Phase);
+        Assert.True(game.RoundsFinished);
+        Assert.Throws<GameRuleException>(() => game.StartNextRound());
+
+        game.EndGame();
         Assert.Equal(GamePhase.GameOver, game.Phase);
+    }
+
+    [Fact]
+    public void Saltare_il_turno_mantiene_soldi_e_jolly()
+    {
+        var (game, a, b) = NewGame([M300, M300]);
+        a.JollyTokens = 1;
+        game.Spin(a.Id);
+        game.CallConsonant(a.Id, 'p');
+        game.Spin(a.Id);
+
+        game.SkipTurn(); // mentre deve chiamare una consonante
+
+        Assert.Same(b, game.Current);
+        Assert.Equal(GamePhase.ChooseAction, game.Phase);
+        Assert.Equal(300, a.RoundMoney);
+        Assert.Equal(1, a.JollyTokens);
+    }
+
+    [Fact]
+    public void Saltare_il_turno_durante_la_scelta_del_jolly_applica_la_bancarotta()
+    {
+        var (game, a, b) = NewGame([M300, Bankrupt]);
+        a.JollyTokens = 1;
+        game.Spin(a.Id);
+        game.CallConsonant(a.Id, 'p');
+        game.Spin(a.Id);
+
+        game.SkipTurn();
+
+        Assert.Same(b, game.Current);
+        Assert.Equal(0, a.RoundMoney);
+        Assert.Equal(1, a.JollyTokens);
+        Assert.Equal(TurnLoss.None, game.PendingLoss);
+    }
+
+    [Fact]
+    public void A_round_finito_non_c_e_un_turno_da_saltare()
+    {
+        var (game, a, _) = NewGame([]);
+        game.Solve(a.Id, "pizza margherita");
+
+        Assert.Throws<GameRuleException>(() => game.SkipTurn());
+    }
+
+    [Fact]
+    public void Il_valore_dello_spicchio_usa_il_punto_delle_migliaia()
+    {
+        Assert.Equal("5.000 €", new Wedge(WedgeKind.Money, 5000).Label);
+        Assert.Equal("300 €", new Wedge(WedgeKind.Money, 300).Label);
+    }
+
+    [Fact]
+    public void Una_frase_scelta_dal_conduttore_non_esce_di_nuovo_dal_mazzo()
+    {
+        var deck = new PhraseDeck([new("A", "UNO"), new("A", "DUE"), new("A", "TRE")], new SecureRandomSource());
+
+        deck.MarkUsed("DUE");
+
+        Assert.Equal(["TRE", "UNO"], new[] { deck.Next().Text, deck.Next().Text }.Order());
     }
 
     [Fact]

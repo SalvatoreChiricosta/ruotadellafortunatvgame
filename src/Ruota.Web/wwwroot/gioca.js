@@ -97,6 +97,7 @@ const myTurn = () => state.currentId === state.you?.id || actingForLocal();
 
 function render(s) {
   const previousPhase = state?.phase;
+  const previousPlayer = state?.currentId;
   state = s;
   document.title = s.title;
   $("title").textContent = s.title;
@@ -113,8 +114,8 @@ function render(s) {
   $("game").hidden = inLobby;
   if (inLobby) return renderLobby(s);
 
-  // A ogni cambio di fase si torna alla scelta dell'azione
-  if (previousPhase !== s.phase) {
+  // A ogni cambio di fase o di giocatore si torna alla scelta dell'azione
+  if (previousPhase !== s.phase || previousPlayer !== s.currentId) {
     panel = "choose";
     finalPick = [];
     if (s.phase === "FinalSolve") $("solution").value = "";
@@ -231,6 +232,7 @@ function renderGame(s) {
   const turnLine = document.createElement("div");
   turnLine.textContent = s.phase === "GameOver" ? "Partita finita!"
     : s.phase === "RoundOver" ? "Frase risolta!"
+    : s.phase === "Spinning" ? "La ruota gira…"
     : s.phase === "FinalOver" ? "Round finale concluso!"
     : myTurn() ? (actingForLocal() ? `Tocca a ${cur.name} (giochi tu per lui)` : "Tocca a te!")
     : `Tocca a ${cur?.name ?? ""}`;
@@ -250,10 +252,17 @@ function renderGame(s) {
   $("actions").hidden = !acting;
   $("host-round").hidden = !(s.you?.host && s.phase === "RoundOver");
   if (s.you?.host && s.phase === "RoundOver") renderNextRound(s);
-  $("next-title").textContent = s.onlyFinalLeft ? "Round finale" : "Prossimo round";
-  $("next").hidden = s.onlyFinalLeft;
+  $("next-title").textContent = !s.roundsFinished ? "Prossimo round" : s.canStartFinal ? "Round finale" : "Partita conclusa";
+  $("next").hidden = s.roundsFinished;
   $("start-final").hidden = !s.canStartFinal;
-  $("end").hidden = !!s.totalRounds;
+  // Dopo l'ultimo round senza finale non c'è più niente da scegliere: resta la classifica
+  const onlyRanking = s.roundsFinished && !s.canStartFinal;
+  $("next-choice").hidden = onlyRanking;
+  $("end").hidden = !!s.totalRounds && !onlyRanking;
+  $("end").textContent = onlyRanking ? "Classifica finale" : "Chiudi la partita";
+  // Il conduttore può sbloccare la partita se chi è di turno non risponde
+  $("skip").hidden = !(s.you?.host && !myTurn() && ["ChooseAction", "CallConsonant", "JollyDecision"].includes(s.phase));
+  $("skip").textContent = `Salta il turno di ${cur?.name ?? ""}${cur?.online ? "" : " (scollegato)"}`;
   // Se il finalista si scollega mentre sceglie le lettere, il conduttore può chiudere
   const finalistGone = s.phase === "FinalLetters" && !cur?.online;
   $("host-final").hidden = !(s.you?.host && (s.phase === "FinalOver" || finalistGone));
@@ -287,7 +296,10 @@ function renderKeys(containerId, letters, action, withBack) {
     const b = document.createElement("button");
     b.textContent = l;
     b.disabled = state.called.includes(l);
-    b.onclick = () => send({ t: action, l });
+    b.onclick = () => {
+      send({ t: action, l });
+      panel = "choose"; // comprata la vocale si torna alle azioni
+    };
     return b;
   });
   if (withBack) {
@@ -364,6 +376,7 @@ $("rounds").onchange = () => send({ t: "rounds", rounds: Number($("rounds").valu
 $("start").onclick = () => send({ t: "start" });
 $("final-round").onchange = (e) => send({ t: "finalRound", use: e.target.checked });
 $("host-plays").onchange = (e) => send({ t: "plays", use: e.target.checked });
+$("skip").onclick = () => send({ t: "skip", id: state.currentId });
 $("next").onclick = () => send({ t: "next" });
 $("start-final").onclick = () => send({ t: "final" });
 $("end").onclick = () => send({ t: "end" });

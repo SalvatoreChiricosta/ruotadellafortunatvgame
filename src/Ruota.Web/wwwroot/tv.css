@@ -117,7 +117,7 @@ h1 {
   font-weight: 600;
 }
 
-/* Ruota: il puntatore è in alto, la ruota gira sotto */
+/* Ruota: il puntatore è in alto, la ruota gira sotto. Durata legata a SpinTime in Room.cs */
 .wheel-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
 .wheel { width: min(42vw, 62vh); height: min(42vw, 62vh); transition: transform 5s cubic-bezier(0.12, 0.75, 0.18, 1); }
 .wheel text { font-weight: 800; fill: #fff; font-size: 7px; }

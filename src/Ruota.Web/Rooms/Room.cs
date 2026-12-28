@@ -54,12 +54,22 @@ public sealed class Room
     private DateTimeOffset _finalDeadline;
     private ITimer? _finalTimer;
 
+    // Poco più dell'animazione della ruota sulla TV (5 s in tv.css)
+    private static readonly TimeSpan SpinTime = TimeSpan.FromSeconds(5.2);
+    private sealed record SpinInProgress(Guid Player, int MoneyBefore, TurnLoss Loss);
+    private SpinInProgress? _spin; // non null mentre la ruota gira: l'esito è ancora segreto
+    private ITimer? _spinTimer;
+
+    // Un solo mazzo per stanza: anche nelle partite successive non si ripetono le frasi già uscite
+    private readonly PhraseDeck _deck;
+
     public Room(string code, string title, IReadOnlyList<PhraseEntry> phrases, IRandomSource random, TimeProvider time, TimeSpan finalTime)
     {
         Code = code;
         _title = title;
         _phrases = phrases;
         _random = random;
+        _deck = new PhraseDeck(phrases, random);
         Time = time;
         _finalTime = finalTime;
         LastActivity = time.GetUtcNow();
@@ -225,7 +235,7 @@ public sealed class Room
                     _game = new Game(
                         playing.Select(s => new PlayerState(s.Id, s.Name)),
                         options,
-                        new PhraseDeck(_phrases, _random),
+                        _deck,
                         _random,
                         _nextCategory,
                         TakeNextPuzzle());
@@ -238,8 +248,22 @@ public sealed class Room
                     {
                         var game = RequireGame();
                         var actor = Actor(seat, msg.As);
+                        var moneyBefore = game.Current.RoundMoney;
                         var result = game.Spin(actor);
-                        Event(new { kind = "spin", player = actor, index = game.LastWedgeIndex, label = game.LastWedge!.Label, loss = result.Loss.ToString() });
+                        _spin = new SpinInProgress(actor, moneyBefore, result.Loss);
+                        _spinTimer = Time.CreateTimer(_ => _ = OnWheelStoppedAsync(), null, SpinTime, Timeout.InfiniteTimeSpan);
+                        Event(new { kind = "spin", player = actor, index = game.LastWedgeIndex });
+                        break;
+                    }
+
+                case "skip":
+                    {
+                        RequireHost(seat);
+                        var game = RequireGame();
+                        // Il turno può essere già passato mentre il conduttore toccava il pulsante
+                        if (game.Current.Id != msg.Id) throw new GameRuleException("Il turno è già cambiato.");
+                        game.SkipTurn();
+                        Event(new { kind = "skip", player = msg.Id });
                         break;
                     }
 
@@ -337,6 +361,23 @@ public sealed class Room
         }
     }
 
+    // ---------- Giro della ruota ----------
+
+    /// <summary>La ruota si è fermata: ora l'esito si può mostrare a tutti.</summary>
+    private async Task OnWheelStoppedAsync()
+    {
+        lock (_lock)
+        {
+            if (_spin is not { } spin || _game is not { } game) return;
+            _spin = null;
+            _spinTimer?.Dispose();
+            _spinTimer = null;
+            Event(new { kind = "wedge", player = spin.Player, label = game.LastWedge!.Label, loss = spin.Loss.ToString() });
+        }
+
+        await BroadcastAsync();
+    }
+
     // ---------- Tempo del round finale ----------
 
     private void SolveFinal(Game game, Guid actor, string answer)
@@ -416,11 +457,12 @@ public sealed class Room
             t = "state",
             code = Code,
             title = _title,
-            phase = game is null ? "Lobby" : game.Phase.ToString(),
+            // Mentre la ruota gira si invia la situazione di prima: esito, soldi persi e turno restano segreti
+            phase = game is null ? "Lobby" : _spin is not null ? "Spinning" : game.Phase.ToString(),
             rounds = _rounds,
             finalRound = _finalRound,
             canStartFinal = game?.CanStartFinal ?? false,
-            onlyFinalLeft = game?.OnlyFinalLeft ?? false,
+            roundsFinished = game?.RoundsFinished ?? false,
             finalPrize = game?.FinalPrize,
             // Tempo rimasto e non ora di scadenza: gli orologi di TV e telefoni possono essere sfasati
             finalMsLeft = game is { Phase: GamePhase.FinalSolve }
@@ -444,12 +486,12 @@ public sealed class Room
                     local = s.Local,
                     online = s.Local || s.Connections > 0,
                     plays = s.Plays,
-                    roundMoney = p?.RoundMoney ?? 0,
+                    roundMoney = _spin?.Player == s.Id ? _spin.MoneyBefore : p?.RoundMoney ?? 0,
                     total = p?.TotalMoney ?? 0,
                     jolly = p?.JollyTokens ?? 0,
                 };
             }),
-            currentId = game?.Current.Id,
+            currentId = _spin?.Player ?? game?.Current.Id,
             category = puzzle?.Category,
             // La frase viaggia solo mascherata: nessun telefono può leggere la soluzione
             board = puzzle?.Lines.Select(l => new { row = l.Row, col = l.Column, text = Mask(puzzle, l.Text) }),
@@ -457,11 +499,11 @@ public sealed class Room
             canSpin = puzzle?.HasHiddenConsonants ?? false,
             vowelCost = 500,
             wheel = Wheel.Default.Wedges.Select(w => new { label = w.Label, kind = w.Kind.ToString(), value = w.Value }),
-            wedgeIndex = game?.LastWedgeIndex,
-            wedge = game?.LastWedge?.Label,
-            pendingLoss = game?.PendingLoss.ToString(),
+            wedge = _spin is null ? game?.LastWedge?.Label : null,
+            pendingLoss = _spin is null ? game?.PendingLoss.ToString() : null,
             leaders = game is { Phase: GamePhase.GameOver } ? game.Leaders().Select(p => p.Id) : null,
-            @event = _lastEvent,
+            // Solo alla TV: serve alle animazioni e contiene lo spicchio su cui fermare la ruota
+            @event = viewer is null ? _lastEvent : null,
             you = viewer is null ? null : new { id = viewer.Id, host = viewer.IsHost, token = viewer.Token },
         };
     }
@@ -501,10 +543,17 @@ public sealed class Room
     {
         var phrase = _nextPhrase;
         _nextPhrase = null;
-        return phrase is null ? null : Puzzle.Create(phrase.Category, phrase.Text);
+        if (phrase is null) return null;
+        _deck.MarkUsed(phrase.Text);
+        return Puzzle.Create(phrase.Category, phrase.Text);
     }
 
-    private Game RequireGame() => _game ?? throw new GameRuleException("La partita non è iniziata.");
+    private Game RequireGame()
+    {
+        if (_game is null) throw new GameRuleException("La partita non è iniziata.");
+        if (_spin is not null) throw new GameRuleException("Aspetta che la ruota si fermi.");
+        return _game;
+    }
 
     private Seat FindSeat(Guid? id) =>
         _seats.FirstOrDefault(s => s.Id == id) ?? throw new GameRuleException("Giocatore non trovato.");

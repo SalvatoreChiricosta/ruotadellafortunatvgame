@@ -17,7 +17,7 @@ const LOSS_TEXT = {
 const WEDGE_COLORS = ["#e63946", "#f4a261", "#2a9d8f", "#457b9d", "#8e44ad", "#e9c46a", "#43aa8b", "#f3722c"];
 
 let state = null;
-let lastSeq = 0;
+let lastSeq = null; // null = nessuno stato ancora ricevuto
 let wheelBuilt = false;
 let rotation = 0;
 let previousBoard = "";
@@ -95,7 +95,7 @@ function renderLobby(s) {
     li.textContent = p.name + (p.host ? (p.plays ? " (conduttore)" : " (conduttore, non gioca)") : "") + (p.local ? " 📱 condiviso" : "");
     return li;
   }));
-  lastSeq = s.event?.seq ?? lastSeq;
+  lastSeq = s.event?.seq ?? 0;
   previousBoard = "";
 }
 
@@ -233,7 +233,7 @@ function playerName(id) {
 function handleEvent(s) {
   const ev = s.event;
   if (!ev || ev.seq === lastSeq) return;
-  const first = lastSeq === 0;
+  const first = lastSeq === null;
   lastSeq = ev.seq;
   if (first) return; // TV aperta a partita in corso: niente animazioni arretrate
 
@@ -251,10 +251,15 @@ function handleEvent(s) {
       wedge.textContent = "";
       msg.textContent = `${playerName(d.player)} gira la ruota…`;
       spinTo(d.index, s.wheel.length);
-      setTimeout(() => {
-        wedge.textContent = d.label;
-        msg.textContent = LOSS_TEXT[d.loss] ?? `${playerName(d.player)}: scegli una consonante`;
-      }, 5000);
+      break;
+    case "wedge":
+      // Inviato dal server quando la ruota si è fermata
+      wedge.textContent = d.label;
+      msg.textContent = LOSS_TEXT[d.loss] ?? `${playerName(d.player)}: scegli una consonante`;
+      break;
+    case "skip":
+      wedge.textContent = "";
+      msg.textContent = `Turno di ${playerName(d.player)} saltato: tocca a ${playerName(s.currentId)}`;
       break;
     case "letter":
       if (d.loss !== "None") msg.textContent = `${d.letter}: ${LOSS_TEXT[d.loss]}`;

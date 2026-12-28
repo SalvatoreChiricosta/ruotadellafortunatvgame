@@ -21,6 +21,7 @@ apps/ruota/
 - **Jolly**: lo spicchio non vale soldi; con una consonante giusta si vince il gettone. Il gettone, a scelta del giocatore, salva turno e soldi dopo errore, Passa o Bancarotta.
 - **Vocale**: costa 500 € del round, anche se assente.
 - **Soluzione**: confronto senza maiuscole, accenti, spazi e punteggiatura; il montepremi del round va nel salvadanaio, gli altri azzerano il round.
+- **Turno saltato**: il conduttore può saltare il turno di chi non risponde (es. telefono scollegato). Come Passa: i soldi del round restano.
 - Consonanti finite: si può solo comprare vocali o risolvere.
 - **Round finale** (attivo di default, si toglie in lobby): dopo l'ultimo round chi ha il salvadanaio più alto (a parità si estrae a sorte) gioca da solo. R S T L N E sono già scoperte, sceglie altre 3 consonanti e 1 vocale, poi ha 30 secondi e tentativi illimitati. Se risolve vince 10.000 €, altrimenti tiene il suo salvadanaio.
 - Round a scelta (o infiniti); vince il salvadanaio più alto.
@@ -60,4 +61,4 @@ dotnet run --project apps/ruota/src/Ruota.Web
 | `Ruota:FinalSeconds` | `30` | Secondi per risolvere il round finale |
 | `Ruota:RoomIdleHours` | `6` | Ore dopo cui una stanza inattiva viene eliminata |
 
-Protocollo WebSocket (`/ws?c=CODICE`, `&role=tv` per la TV): il server invia `{"t":"state",…}` a ogni modifica (la frase solo mascherata) e `{"t":"error"}` a chi sbaglia; il telefono invia `spin`, `consonant`, `vowel`, `solve`, `jolly`, `finalLetters` e, se conduttore, `add`, `remove`, `move`, `rounds`, `finalRound`, `start`, `next`, `final`, `end`, `lobby`.
+Protocollo WebSocket (`/ws?c=CODICE`, `&role=tv` per la TV): il server invia `{"t":"state",…}` a ogni modifica (la frase solo mascherata) e `{"t":"error"}` a chi sbaglia; il telefono invia `spin`, `consonant`, `vowel`, `solve`, `jolly`, `finalLetters` e, se conduttore, `add`, `remove`, `move`, `rounds`, `finalRound`, `start`, `skip`, `next`, `final`, `end`, `lobby`.

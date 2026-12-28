@@ -34,7 +34,7 @@ public class FinalRoundTests
 
         Assert.Equal(GamePhase.RoundOver, game.Phase);
         Assert.True(game.CanStartFinal);
-        Assert.True(game.OnlyFinalLeft);
+        Assert.True(game.RoundsFinished);
         Assert.Throws<GameRuleException>(() => game.StartNextRound());
     }
 
@@ -53,7 +53,7 @@ public class FinalRoundTests
         var (game, _, _) = AfterLastRound(rounds: null);
 
         Assert.True(game.CanStartFinal);
-        Assert.False(game.OnlyFinalLeft);
+        Assert.False(game.RoundsFinished);
         game.StartNextRound();
         Assert.Equal(GamePhase.ChooseAction, game.Phase);
     }

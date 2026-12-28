@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Ruota.Engine;
 
 public enum WedgeKind
@@ -11,9 +13,12 @@ public enum WedgeKind
 /// <summary>Uno spicchio della ruota. Value conta solo per gli spicchi in euro.</summary>
 public sealed record Wedge(WedgeKind Kind, int Value = 0)
 {
+    // Formato italiano esplicito (5.000): non dipende dalla lingua del server
+    private static readonly NumberFormatInfo Euro = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
+
     public string Label => Kind switch
     {
-        WedgeKind.Money => $"{Value:N0} €",
+        WedgeKind.Money => $"{Value.ToString("N0", Euro)} €",
         WedgeKind.Bankrupt => "BANCAROTTA",
         WedgeKind.Pass => "PASSA",
         WedgeKind.Jolly => "JOLLY",
