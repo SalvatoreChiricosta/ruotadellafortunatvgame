@@ -51,6 +51,67 @@ public class BoardTests
     }
 
     [Fact]
+    public void Il_set_di_frasi_del_repo_non_ha_doppioni()
+    {
+        var phrases = PhraseLoader.Load(File.ReadAllText("frasi-it.json"));
+
+        var duplicates = phrases.GroupBy(p => Letters.ComparisonKey(p.Text)).Where(g => g.Count() > 1).Select(g => g.First().Text);
+
+        Assert.Empty(duplicates);
+    }
+
+    [Fact]
+    public void Il_set_di_frasi_del_repo_ha_categorie_normali_e_nerd()
+    {
+        var phrases = PhraseLoader.Load(File.ReadAllText("frasi-it.json"));
+
+        Assert.Contains(phrases, p => p is { Category: "Videogiochi", Nerd: true });
+        Assert.Contains(phrases, p => p is { Category: "Anime e manga", Nerd: true });
+        Assert.Contains(phrases, p => p is { Category: "Cinema", Nerd: false });
+    }
+
+    private static readonly PhraseEntry[] WithNerd =
+    [
+        new("Cucina", "PIZZA"), new("Storia", "ROMA"),
+        new("Videogiochi", "TETRIS", Nerd: true), new("Anime", "NARUTO", Nerd: true),
+    ];
+
+    [Fact]
+    public void Le_frasi_nerd_sono_escluse_finche_non_si_attivano()
+    {
+        var deck = new PhraseDeck(WithNerd, new SecureRandomSource());
+
+        // Più estrazioni delle frasi normali: anche quando il mazzo si rimescola
+        var drawn = Enumerable.Range(0, 20).Select(_ => deck.Next().Category).ToHashSet();
+
+        Assert.Equal(["Cucina", "Storia"], drawn.Order());
+        Assert.Equal(["Cucina", "Storia"], deck.Categories);
+        Assert.Throws<ArgumentException>(() => deck.Next("Videogiochi"));
+    }
+
+    [Fact]
+    public void Con_le_frasi_nerd_attive_il_mazzo_le_comprende_tutte_senza_ripetere()
+    {
+        var deck = new PhraseDeck(WithNerd, new SecureRandomSource()) { IncludeNerd = true };
+
+        Assert.Equal("Videogiochi", deck.Next("Videogiochi").Category);
+        var others = Enumerable.Range(0, 3).Select(_ => deck.Next().Text).Order();
+
+        Assert.Equal(["NARUTO", "PIZZA", "ROMA"], others);
+    }
+
+    [Fact]
+    public void Le_frasi_nerd_si_possono_spegnere_di_nuovo()
+    {
+        var deck = new PhraseDeck(WithNerd, new SecureRandomSource()) { IncludeNerd = true };
+        deck.Next("Anime");
+
+        deck.IncludeNerd = false;
+
+        Assert.All(Enumerable.Range(0, 10), _ => Assert.Contains(deck.Next().Category, new[] { "Cucina", "Storia" }));
+    }
+
+    [Fact]
     public void Il_mazzo_non_ripete_le_frasi_finche_non_e_finito()
     {
         var phrases = new[] { new PhraseEntry("A", "UNO"), new PhraseEntry("A", "DUE"), new PhraseEntry("A", "TRE") };

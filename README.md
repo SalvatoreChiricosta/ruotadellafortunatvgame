@@ -36,6 +36,8 @@ apps/ruota/
 { "categorie": [ { "nome": "Cinema", "frasi": ["La vita è bella"] } ] }
 ```
 
+Una categoria con `"nerd": true` (anime e videogiochi) entra in gioco solo se il conduttore attiva "Frasi nerd" nella lobby.
+
 Un test verifica che ogni frase entri nel tabellone.
 
 ## Test

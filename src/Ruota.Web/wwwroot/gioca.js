@@ -198,6 +198,7 @@ function renderLobby(s) {
   $("wait-lobby").hidden = host;
   $("rounds").value = String(s.rounds);
   $("final-round").checked = s.finalRound;
+  $("nerd").checked = s.nerd;
 
   $("players").replaceChildren(...s.players.map((p, i) => {
     const li = document.createElement("li");
@@ -375,6 +376,7 @@ $("add-form").addEventListener("submit", (e) => {
 $("rounds").onchange = () => send({ t: "rounds", rounds: Number($("rounds").value) });
 $("start").onclick = () => send({ t: "start" });
 $("final-round").onchange = (e) => send({ t: "finalRound", use: e.target.checked });
+$("nerd").onchange = (e) => send({ t: "nerd", use: e.target.checked });
 $("host-plays").onchange = (e) => send({ t: "plays", use: e.target.checked });
 $("skip").onclick = () => send({ t: "skip", id: state.currentId });
 $("next").onclick = () => send({ t: "next" });

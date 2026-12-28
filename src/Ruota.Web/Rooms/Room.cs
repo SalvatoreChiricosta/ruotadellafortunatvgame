@@ -40,7 +40,6 @@ public sealed class Room
     private readonly Lock _lock = new();
     private readonly List<Seat> _seats = [];
     private readonly List<Connection> _connections = [];
-    private readonly IReadOnlyList<PhraseEntry> _phrases;
     private readonly IRandomSource _random;
     private readonly string _title;
     private Game? _game;
@@ -67,7 +66,6 @@ public sealed class Room
     {
         Code = code;
         _title = title;
-        _phrases = phrases;
         _random = random;
         _deck = new PhraseDeck(phrases, random);
         Time = time;
@@ -181,6 +179,15 @@ public sealed class Room
                     _finalRound = msg.Use;
                     break;
 
+                case "nerd":
+                    // Frasi su anime e videogiochi: da spente spariscono anche dalle scelte già fatte
+                    RequireHost(seat);
+                    RequireLobby();
+                    _deck.IncludeNerd = msg.Use;
+                    if (_nextCategory is not null && !_deck.Categories.Contains(_nextCategory)) _nextCategory = null;
+                    if (_nextPhrase is { Nerd: true } && !msg.Use) _nextPhrase = null;
+                    break;
+
                 case "plays":
                     RequireHost(seat);
                     RequireLobby();
@@ -192,7 +199,7 @@ public sealed class Room
                     RequireHost(seat);
                     RequireBetweenRounds();
                     _nextCategory = string.IsNullOrEmpty(msg.Name) ? null
-                        : Categories.Contains(msg.Name) ? msg.Name
+                        : _deck.Categories.Contains(msg.Name) ? msg.Name
                         : throw new GameRuleException("Categoria sconosciuta.");
                     break;
 
@@ -200,7 +207,7 @@ public sealed class Room
                     // Frase esatta dall'elenco
                     RequireHost(seat);
                     RequireBetweenRounds();
-                    _nextPhrase = _phrases.FirstOrDefault(p => p.Text == msg.Text)
+                    _nextPhrase = _deck.Available.FirstOrDefault(p => p.Text == msg.Text)
                         ?? throw new GameRuleException("Frase non trovata.");
                     break;
 
@@ -461,6 +468,7 @@ public sealed class Room
             phase = game is null ? "Lobby" : _spin is not null ? "Spinning" : game.Phase.ToString(),
             rounds = _rounds,
             finalRound = _finalRound,
+            nerd = _deck.IncludeNerd,
             canStartFinal = game?.CanStartFinal ?? false,
             roundsFinished = game?.RoundsFinished ?? false,
             finalPrize = game?.FinalPrize,
@@ -468,10 +476,10 @@ public sealed class Room
             finalMsLeft = game is { Phase: GamePhase.FinalSolve }
                 ? Math.Max(0, (long)(_finalDeadline - Time.GetUtcNow()).TotalMilliseconds)
                 : (long?)null,
-            categories = Categories,
+            categories = _deck.Categories,
             nextCategory = _nextCategory,
             // Solo il conduttore vede l'elenco delle frasi e quella scelta per il prossimo round
-            phrases = viewer is { IsHost: true } ? _phrases.Select(p => new { category = p.Category, text = p.Text }) : null,
+            phrases = viewer is { IsHost: true } ? _deck.Available.Select(p => new { category = p.Category, text = p.Text }) : null,
             nextPhrase = viewer is { IsHost: true } && _nextPhrase is { } np ? new { category = np.Category, text = np.Text } : null,
             round = game?.RoundNumber,
             totalRounds = game?.TotalRounds,
@@ -507,8 +515,6 @@ public sealed class Room
             you = viewer is null ? null : new { id = viewer.Id, host = viewer.IsHost, token = viewer.Token },
         };
     }
-
-    private IEnumerable<string> Categories => _phrases.Select(p => p.Category).Distinct();
 
     private static string Mask(Puzzle puzzle, string text) =>
         string.Concat(text.Select(c => Letters.BaseLetter(c) is { } l && !puzzle.IsRevealed(l) ? '_' : c));

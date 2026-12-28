@@ -22,7 +22,8 @@ public interface IPuzzleSource
     Puzzle Next(string? category = null);
 }
 
-public sealed record PhraseEntry(string Category, string Text);
+/// <param name="Nerd">Frase su anime e videogiochi: entra in gioco solo se il conduttore attiva l'opzione.</param>
+public sealed record PhraseEntry(string Category, string Text, bool Nerd = false);
 
 /// <summary>
 /// Mazzo di frasi mescolato: nessuna frase si ripete finché il mazzo non è finito,
@@ -39,19 +40,27 @@ public sealed class PhraseDeck : IPuzzleSource
     {
         _all = phrases.ToArray();
         _random = random;
-        if (_all.Count == 0) throw new ArgumentException("Serve almeno una frase.", nameof(phrases));
+        if (_all.All(p => p.Nerd)) throw new ArgumentException("Serve almeno una frase non nerd.", nameof(phrases));
         Refill(_all);
     }
 
     /// <summary>Toglie dal mazzo una frase già giocata perché scelta dal conduttore.</summary>
     public void MarkUsed(string text) => _pending.RemoveAll(p => p.Text == text);
 
+    /// <summary>Se attivo, il mazzo comprende anche le frasi nerd. Si può cambiare tra una partita e l'altra.</summary>
+    public bool IncludeNerd { get; set; }
+
+    /// <summary>Le frasi che si possono usare con le opzioni attuali, nell'ordine del file.</summary>
+    public IEnumerable<PhraseEntry> Available => _all.Where(IsAvailable);
+
     /// <summary>Le categorie disponibili, nell'ordine del file.</summary>
-    public IReadOnlyList<string> Categories => _all.Select(p => p.Category).Distinct().ToArray();
+    public IReadOnlyList<string> Categories => Available.Select(p => p.Category).Distinct().ToArray();
+
+    private bool IsAvailable(PhraseEntry phrase) => IncludeNerd || !phrase.Nerd;
 
     public Puzzle Next(string? category = null)
     {
-        if (category is not null && !_all.Any(p => p.Category == category))
+        if (category is not null && !Available.Any(p => p.Category == category))
             throw new ArgumentException($"Categoria sconosciuta: {category}", nameof(category));
 
         var entry = category is null ? NextRandom() : NextOf(category);
@@ -62,15 +71,15 @@ public sealed class PhraseDeck : IPuzzleSource
 
     private PhraseEntry NextRandom()
     {
-        if (_pending.Count == 0) Refill(_all);
+        if (!_pending.Any(IsAvailable)) Refill(Available);
         // La prima frase di un'altra categoria; se restano solo frasi della stessa, va bene anche quella
-        return _pending.FirstOrDefault(p => p.Category != _lastCategory) ?? _pending[0];
+        return _pending.FirstOrDefault(p => IsAvailable(p) && p.Category != _lastCategory) ?? _pending.First(IsAvailable);
     }
 
     private PhraseEntry NextOf(string category)
     {
-        if (!_pending.Any(p => p.Category == category)) Refill(_all.Where(p => p.Category == category));
-        return _pending.First(p => p.Category == category);
+        if (!_pending.Any(p => IsAvailable(p) && p.Category == category)) Refill(Available.Where(p => p.Category == category));
+        return _pending.First(p => IsAvailable(p) && p.Category == category);
     }
 
     private void Refill(IEnumerable<PhraseEntry> phrases)
@@ -86,11 +95,14 @@ public sealed class PhraseDeck : IPuzzleSource
     }
 }
 
-/// <summary>Carica le frasi dal file JSON: { "categorie": [ { "nome": "...", "frasi": ["..."] } ] }.</summary>
+/// <summary>
+/// Carica le frasi dal file JSON: { "categorie": [ { "nome": "...", "frasi": ["..."] } ] }.
+/// Una categoria con "nerd": true entra in gioco solo con l'opzione attiva.
+/// </summary>
 public static class PhraseLoader
 {
     private sealed record FileModel(List<CategoryModel> Categorie);
-    private sealed record CategoryModel(string Nome, List<string> Frasi);
+    private sealed record CategoryModel(string Nome, List<string> Frasi, bool Nerd = false);
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
@@ -100,7 +112,7 @@ public static class PhraseLoader
             ?? throw new InvalidDataException("File delle frasi vuoto.");
 
         return model.Categorie
-            .SelectMany(c => c.Frasi.Select(f => new PhraseEntry(c.Nome, f)))
+            .SelectMany(c => c.Frasi.Select(f => new PhraseEntry(c.Nome, f, c.Nerd)))
             .ToArray();
     }
 
