@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1530">
+  <title>La Ruota</title>
+  <link rel="stylesheet" href="/gioca.css">
+</head>
+<body>
+  <header class="bar"><span class="title">La Ruota</span></header>
+  <section class="panel">
+    <h2>Entra in una partita</h2>
+    <p class="hint">Scrivi il codice di 4 lettere che vedi sullo schermo principale.</p>
+    <form action="/gioca">
+      <input name="c" class="code-input" maxlength="4" minlength="4" pattern="[A-Za-z]{4}" title="4 lettere"
+             autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Codice" required autofocus>
+      <button class="primary big">Entra</button>
+    </form>
+    <h2 class="other">Oppure</h2>
+    <p class="hint">Usa questo schermo per ruota, tabellone e punteggi.</p>
+    <a class="button big" href="/tv">Crea una nuova partita</a>
+  </section>
+</body>
+</html>

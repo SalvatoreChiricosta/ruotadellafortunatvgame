@@ -49,7 +49,7 @@ function connect(name) {
   };
   socket.onclose = (e) => {
     socket = null;
-    if (e.code === 4001) return showJoin("Partita non trovata: inquadra di nuovo il QR sulla TV.");
+    if (e.code === 4001) return showJoin("Partita non trovata: controlla il codice sulla TV.");
     toast("Connessione persa, riprovo…");
     setTimeout(() => connect(), retryDelay);
     retryDelay = Math.min(retryDelay * 2, 8000);
@@ -388,7 +388,7 @@ $("new-game").onclick = () => send({ t: "lobby" });
 // ---------- Avvio ----------
 
 if (!code) {
-  showJoin("Codice partita mancante: inquadra il QR sulla TV.");
+  location.replace("/"); // senza codice: si scrive nella pagina iniziale
 } else if (localStorage.getItem(tokenKey)) {
   connect();
 } else {

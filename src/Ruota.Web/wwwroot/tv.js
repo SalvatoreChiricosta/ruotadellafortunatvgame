@@ -95,7 +95,7 @@ function renderLobby(s) {
   $("round").textContent = "";
   $("code").textContent = s.code;
   $("qr").src = `/api/rooms/${s.code}/qr.svg`;
-  $("join-url").textContent = `${location.origin}/gioca?c=${s.code}`;
+  $("join-url").textContent = `Da un PC: apri ${location.host} e scrivi il codice`;
 
   const list = $("lobby-list");
   list.replaceChildren(...s.players.map((p) => {

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using QRCoder;
+using Ruota.Web;
 using Ruota.Web.Rooms;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,8 +32,19 @@ IResult Page(IWebHostEnvironment env, HttpContext ctx, string file)
     return Results.File(Path.Combine(env.WebRootPath, file), "text/html; charset=utf-8");
 }
 
-app.MapGet("/", () => Results.Redirect("/tv"));
-app.MapGet("/tv", (IWebHostEnvironment env, HttpContext ctx) => Page(env, ctx, "tv.html"));
+app.MapGet("/", (IWebHostEnvironment env, HttpContext ctx) => Page(env, ctx, "home.html"));
+app.MapGet("/tv", (IWebHostEnvironment env, HttpContext ctx) =>
+{
+    // Da "localhost" il QR porterebbe ogni telefono a se stesso: si passa all'indirizzo di rete del PC
+    if (LanAddress.IsLoopbackHost(ctx.Request.Host.Host)
+        && LanAddress.OpenPort(app.Urls) is { } port
+        && LanAddress.Find() is { } ip)
+    {
+        return Results.Redirect($"http://{ip}:{port}/tv{ctx.Request.QueryString}");
+    }
+
+    return Page(env, ctx, "tv.html");
+});
 app.MapGet("/gioca", (IWebHostEnvironment env, HttpContext ctx) => Page(env, ctx, "gioca.html"));
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
@@ -57,5 +69,11 @@ app.MapGet("/api/rooms/{code}/qr.svg", (string code, RoomManager rooms, HttpCont
 });
 
 app.Map("/ws", (HttpContext ctx, RoomSocketHandler handler) => handler.HandleAsync(ctx));
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    if (LanAddress.OpenPort(app.Urls) is { } port && LanAddress.Find() is { } ip)
+        app.Logger.LogInformation("Da tutti i dispositivi della rete: http://{Ip}:{Port}", ip, port);
+});
 
 app.Run();

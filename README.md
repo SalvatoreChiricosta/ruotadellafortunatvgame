@@ -7,7 +7,7 @@ Party game a quiz con ruota e tabellone: la TV mostra ruota, tabellone e puntegg
 ## Struttura
 
 ```
-apps/ruota/
+ruotadellafortunatvgame/
 ├── frasi/frasi-it.json          frasi per categoria
 ├── src/Ruota.Engine/            motore di gioco (regole, turni, punteggi, tabellone)
 ├── src/Ruota.Web/               server ASP.NET Core: stanze, WebSocket, pagine /tv e /gioca
@@ -43,17 +43,41 @@ Un test verifica che ogni frase entri nel tabellone.
 ## Test
 
 ```bash
-dotnet test apps/ruota/tests/Ruota.Engine.Tests
+dotnet test tests/Ruota.Engine.Tests
 ```
 
 ## Avvio
 
+Serve [.NET 10 SDK](https://dotnet.microsoft.com/download) solo sul PC che fa da server; gli altri usano il browser.
+
 ```bash
-dotnet run --project apps/ruota/src/Ruota.Web
+dotnet run --project src/Ruota.Web
 ```
 
-- TV: `http://<IP>:8090/tv` crea una stanza e mostra il QR. Il browser blocca l'audio finché non si fa un clic o si preme un tasto: usare **Attiva i suoni** in alto a destra (lo stesso pulsante poi toglie e rimette il volume).
-- Telefoni: inquadrano il QR (`/gioca?c=CODICE`). Il primo è il conduttore: ordina i giocatori, aggiunge chi non ha il telefono, sceglie i round e avvia.
+All'avvio il server scrive l'indirizzo da aprire: `Da tutti i dispositivi della rete: http://<IP>:8090`.
+
+### Giocare da tutti i PC della stessa rete
+
+1. Sullo schermo principale apri `http://<IP>:8090/tv` (sul PC server va bene anche `http://localhost:8090/tv`: passa da solo all'indirizzo di rete).
+2. Da ogni altro PC apri `http://<IP>:8090` e scrivi il codice di 4 lettere mostrato sullo schermo. Dai telefoni basta inquadrare il QR.
+
+Se gli altri dispositivi non si collegano:
+
+- la rete di Windows deve essere **Privata** e il firewall deve lasciar passare la porta. Da PowerShell come amministratore, sul PC server:
+
+  ```powershell
+  New-NetFirewallRule -DisplayName "Ruota 8090" -Direction Inbound -Protocol TCP -LocalPort 8090 -Profile Private -RemoteAddress LocalSubnet -Action Allow
+  ```
+
+- le reti Wi-Fi "ospiti" spesso isolano i dispositivi tra loro: usa la rete principale.
+
+Il server è pensato per la rete di casa: non ha password, quindi non aprire la porta sul router.
+
+### Pagine e configurazione
+
+- `/`: entra con il codice o crea una partita.
+- TV: `/tv` crea una stanza e mostra il QR. Il browser blocca l'audio finché non si fa un clic o si preme un tasto: usare **Attiva i suoni** in alto a destra (lo stesso pulsante poi toglie e rimette il volume).
+- Giocatori: `/gioca?c=CODICE`, dal QR o scrivendo il codice. Il primo è il conduttore: ordina i giocatori, aggiunge chi non ha il telefono, sceglie i round e avvia.
 
 | Chiave | Default | Descrizione |
 |---|---|---|
@@ -63,4 +87,4 @@ dotnet run --project apps/ruota/src/Ruota.Web
 | `Ruota:FinalSeconds` | `30` | Secondi per risolvere il round finale |
 | `Ruota:RoomIdleHours` | `6` | Ore dopo cui una stanza inattiva viene eliminata |
 
-Protocollo WebSocket (`/ws?c=CODICE`, `&role=tv` per la TV): il server invia `{"t":"state",…}` a ogni modifica (la frase solo mascherata) e `{"t":"error"}` a chi sbaglia; il telefono invia `spin`, `consonant`, `vowel`, `solve`, `jolly`, `finalLetters` e, se conduttore, `add`, `remove`, `move`, `rounds`, `finalRound`, `start`, `skip`, `next`, `final`, `end`, `lobby`.
+Protocollo WebSocket (`/ws?c=CODICE`, `&role=tv` per la TV): il server invia `{"t":"state",…}` a ogni modifica (la frase solo mascherata) e `{"t":"error"}` a chi sbaglia; il telefono invia `spin`, `consonant`, `vowel`, `solve`, `jolly`, `finalLetters` e, se conduttore, `add`, `remove`, `move`, `rounds`, `finalRound`, `nerd`, `start`, `skip`, `next`, `final`, `end`, `lobby`.

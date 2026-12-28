@@ -22,7 +22,12 @@ html, body {
 .title { font-weight: 800; color: #f4c542; text-transform: uppercase; letter-spacing: 0.06em; }
 .me { font-size: 0.9rem; color: #cfd6f2; text-align: right; }
 
-.panel { padding: 1rem; }
+/* Sui PC la pagina resta larga come un telefono */
+.panel { padding: 1rem; max-width: 40rem; margin: 0 auto; }
+a { color: #f4c542; }
+.button { display: block; text-align: center; text-decoration: none; border-radius: 12px; border: 1px solid #34437a; background: #16224a; color: inherit; }
+.code-input { text-align: center; text-transform: uppercase; letter-spacing: 0.3em; font-size: 1.6rem; font-weight: 800; }
+.other { margin-top: 2rem; }
 h2 { margin-top: 0; }
 
 input, select, button {
