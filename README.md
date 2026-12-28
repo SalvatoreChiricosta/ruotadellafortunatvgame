@@ -1,4 +1,4 @@
-# La Ruota
+# La Ruota Della Fortuna
 
 Un gioco da fare in famiglia o con gli amici: si gira la ruota, si chiamano le lettere e si indovina la frase nascosta. Uno schermo grande mostra ruota e tabellone, ognuno gioca dal proprio telefono o PC.
 
