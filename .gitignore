@@ -1,0 +1,10 @@
+# Output di compilazione .NET
+bin/
+obj/
+
+# Impostazioni locali degli IDE
+.vs/
+*.user
+
+# Risultati dei test
+TestResults/
