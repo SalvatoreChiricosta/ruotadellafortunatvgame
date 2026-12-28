@@ -46,7 +46,23 @@ Un test verifica che ogni frase entri nel tabellone.
 dotnet test tests/Ruota.Engine.Tests
 ```
 
-## Avvio
+## Scaricare ed eseguire (Windows)
+
+1. Dalla pagina **Releases** scarica `LaRuota.exe` (Windows 10/11 a 64 bit; non serve installare niente).
+2. Doppio clic: parte il server e si apre lo schermo principale nel browser. La finestra nera va lasciata aperta; chiuderla termina il gioco.
+3. Al primo avvio Windows può mostrare due avvisi:
+   - **SmartScreen**, perché il file non è firmato: *Ulteriori informazioni* → *Esegui comunque*;
+   - **firewall**: consenti l'accesso sulle **reti private**, altrimenti gli altri dispositivi non si collegano.
+
+L'eseguibile serve solo sul PC che fa da server: gli altri usano il browser.
+
+Per crearlo dal codice (risultato in `src/Ruota.Web/bin/eseguibile/`):
+
+```bash
+dotnet publish src/Ruota.Web -p:PublishProfile=Eseguibile
+```
+
+## Avvio dal codice
 
 Serve [.NET 10 SDK](https://dotnet.microsoft.com/download) solo sul PC che fa da server; gli altri usano il browser.
 
@@ -85,6 +101,7 @@ Il server è pensato per la rete di casa: non ha password, quindi non aprire la 
 | `Ruota:Title` | `La Ruota` | Titolo mostrato su TV e telefoni |
 | `Ruota:PhrasesPath` | `frasi/frasi-it.json` | File delle frasi |
 | `Ruota:FinalSeconds` | `30` | Secondi per risolvere il round finale |
+| `Ruota:OpenBrowser` | `true` | Solo eseguibile: apre il browser all'avvio |
 | `Ruota:RoomIdleHours` | `6` | Ore dopo cui una stanza inattiva viene eliminata |
 
 Protocollo WebSocket (`/ws?c=CODICE`, `&role=tv` per la TV): il server invia `{"t":"state",…}` a ogni modifica (la frase solo mascherata) e `{"t":"error"}` a chi sbaglia; il telefono invia `spin`, `consonant`, `vowel`, `solve`, `jolly`, `finalLetters` e, se conduttore, `add`, `remove`, `move`, `rounds`, `finalRound`, `nerd`, `start`, `skip`, `next`, `final`, `end`, `lobby`.
