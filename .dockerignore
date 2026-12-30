@@ -1,0 +1,7 @@
+# Nell'immagine entra solo ciò che serve a compilare
+*
+!Directory.Build.props
+!frasi
+!src
+**/bin
+**/obj

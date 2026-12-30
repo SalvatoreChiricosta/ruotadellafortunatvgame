@@ -58,3 +58,19 @@ Serve un PC con Windows 10 o 11. Gli altri usano solo il browser, sulla stessa r
 4. Scrivi il tuo nome e scegli il tuo animale. Il primo che entra è il conduttore: sceglie le opzioni e avvia la partita.
 
 Al primo avvio Windows può chiedere conferma: scegli **Ulteriori informazioni → Esegui comunque**, poi consenti l'accesso alle **reti private**.
+
+## Su un server, con Docker
+
+Per la rete di casa, da `http://<IP del server>:8090/tv`:
+
+```
+docker compose up -d --build
+```
+
+Dietro un reverse proxy HTTPS già attivo sullo stesso server, che inoltra a `127.0.0.1:8090`:
+
+```
+docker compose -f compose.yaml -f compose.proxy.yaml up -d --build
+```
+
+Porta e titolo si cambiano in `.env` (vedi `.env.example`). Le partite stanno in memoria: riavviare il container le chiude. Non c'è una password: chi raggiunge l'indirizzo può creare una partita, quindi è pensato per la rete di casa o una VPN.

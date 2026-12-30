@@ -8,3 +8,6 @@ obj/
 
 # Risultati dei test
 TestResults/
+
+# Impostazioni locali del container
+.env
