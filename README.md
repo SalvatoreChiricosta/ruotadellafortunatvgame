@@ -8,18 +8,45 @@ Un gioco da fare in famiglia o con gli amici: si gira la ruota, si chiamano le l
 
 <img src="docs/immagini/telefono.png" alt="Il telefono di un giocatore quando è il suo turno" width="240" align="right">
 
-- Al tuo turno **giri la ruota** e scegli una consonante: se c'è, guadagni i soldi dello spicchio per ogni volta che compare e continui.
-- Con 500 € puoi **comprare una vocale**.
-- Se hai capito la frase, **risolvi**: i soldi del round sono tuoi.
-- Attenzione a **Bancarotta** (perdi i soldi del round) e **Passa** (perdi il turno). Il **Jolly** ti salva, ma ce n'è solo uno per round.
-- Finiti i round c'è il **Triplete**: tre frasi sullo stesso argomento, sempre più difficili, che si scoprono da sole una lettera alla volta. Chi la sa si prenota e risponde: 1.000 € a frase, 5.000 € a chi le indovina tutte e tre.
-- Alla fine, chi ha guadagnato di più gioca il **round finale** contro il tempo.
+All'ingresso ognuno scrive il suo nome e sceglie un animale. Poi, a turno:
 
-Le frasi sono più di 400, dai proverbi al cinema. Per gli appassionati si possono aggiungere quelle su anime e videogiochi.
+- **Gira la ruota** e chiama una consonante: se c'è, guadagni i soldi dello spicchio per ogni volta che compare e continui.
+- Con 500 € puoi **comprare una vocale**.
+- Se hai capito la frase, **risolvi**: i soldi del round finiscono nel tuo salvadanaio.
+
+Sulla ruota ci sono anche:
+
+- **Bancarotta**: perdi i soldi del round.
+- **Passa**: perdi il turno.
+- **Jolly**: ti salva da un errore, ma ce n'è solo uno per round.
+- **Spicchio arcobaleno**: uno solo, e cresce. 1.500 € al primo round, 2.000 € al secondo, 5.000 € dal terzo in poi.
 
 <br clear="right">
 
-Per rispondere si può scrivere oppure dettare, con il microfono 🎤 della tastiera del telefono.
+### Il Triplete
+
+![Il Triplete: un giocatore si è prenotato e ha 30 secondi per rispondere](docs/immagini/triplete.png)
+
+Finiti i round arrivano tre frasi sullo stesso argomento, sempre più difficili. Il tabellone si scopre da solo, una lettera alla volta.
+
+- Chi la sa si **prenota**: vale il primo, e ha 30 secondi per rispondere.
+- Chi sbaglia è fuori per quella frase, e le lettere ripartono per gli altri.
+- Ogni frase vale **1.000 €**. Chi le indovina tutte e tre ne vince **5.000** in tutto.
+
+### Il round finale
+
+Chi ha guadagnato di più gioca da solo per altri **10.000 €**. Vede già le lettere R, S e T, sceglie tre consonanti e una vocale, poi ha 30 secondi per indovinare. Se non ce la fa, non perde niente.
+
+### Sul telefono
+
+<p>
+  <img src="docs/immagini/animali.png" alt="La scelta del nome e dell'animale" width="240">
+  <img src="docs/immagini/prenota.png" alt="I pulsanti per prenotarsi nel Triplete" width="240">
+</p>
+
+- Per rispondere si può scrivere oppure **dettare**, con il microfono 🎤 della tastiera.
+- Chi non ha il telefono gioca lo stesso: lo aggiunge il conduttore e usa il suo.
+- Le frasi sono più di 400, dai proverbi al cinema. Per gli appassionati si possono aggiungere quelle su anime e videogiochi.
 
 ## Come si lancia
 
