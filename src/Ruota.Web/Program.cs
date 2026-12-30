@@ -4,7 +4,21 @@ using QRCoder;
 using Ruota.Web;
 using Ruota.Web.Rooms;
 
-// Attivo solo nell'eseguibile unico per Windows (vedi Ruota.Web.csproj)
+// Controllo di salute del container: interroga il server già avviato ed esce (vedi Dockerfile)
+if (args is ["--health", var healthUrl])
+{
+    try
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        return (await client.GetAsync(healthUrl)).IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+    {
+        return 1;
+    }
+}
+
+// Attivo solo nell'eseguibile unico per Windows e macOS (vedi Ruota.Web.csproj)
 var desktop = AppContext.TryGetSwitch("Ruota.Desktop", out var isDesktop) && isDesktop;
 if (desktop) Console.OutputEncoding = System.Text.Encoding.UTF8; // accenti leggibili nella finestra
 
@@ -21,7 +35,8 @@ builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton<RoomSocketHandler>();
 builder.Services.AddHostedService<RoomCleanupService>();
 
-// Dietro Caddy: schema (https) e host originali arrivano negli header X-Forwarded-*
+// Dietro un proxy: schema (https) e host originali arrivano negli header X-Forwarded-*. Valgono solo da questo
+// stesso computer; in un container li abilita ASPNETCORE_FORWARDEDHEADERS_ENABLED (vedi compose.proxy.yaml)
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost);
 
@@ -108,6 +123,7 @@ app.Lifetime.ApplicationStarted.Register(() =>
 try
 {
     app.Run();
+    return 0;
 }
 catch (IOException ex) when (desktop)
 {
@@ -115,5 +131,5 @@ catch (IOException ex) when (desktop)
     Console.Error.WriteLine($"Avvio non riuscito: {ex.Message}");
     Console.Error.WriteLine("Il gioco è già aperto in un'altra finestra? Premi Invio per chiudere.");
     Console.ReadLine();
-    Environment.ExitCode = 1;
+    return 1;
 }

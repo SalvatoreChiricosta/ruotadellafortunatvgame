@@ -1,0 +1,26 @@
+# Il gioco da solo, per la rete di casa:
+#   docker compose up -d --build
+# Lo schermo principale si apre da http://<IP del server>:8090/tv (non da localhost: il QR porterebbe lì i telefoni).
+name: ruota
+
+services:
+  ruota:
+    build: .
+    image: ruota:local
+    container_name: ruota
+    restart: unless-stopped
+    ports:
+      - "${RUOTA_PORT:-8090}:8090"
+    environment:
+      TZ: ${TZ:-Europe/Rome}
+      Ruota__Title: ${RUOTA_TITLE:-La Ruota}
+    # Filesystem in sola lettura, nessuna capability, niente escalation di privilegi
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 200

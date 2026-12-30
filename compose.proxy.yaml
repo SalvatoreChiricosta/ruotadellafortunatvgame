@@ -1,0 +1,15 @@
+# Dietro un reverse proxy HTTPS (Caddy, nginx, Traefik…) che gira sullo stesso server:
+#   docker compose -f compose.yaml -f compose.proxy.yaml up -d --build
+# Esempio per Caddy:
+#   ruota.<dominio> {
+#       reverse_proxy 127.0.0.1:8090
+#   }
+services:
+  ruota:
+    # Solo dal server stesso: da fuori si passa per forza dal proxy
+    ports: !override
+      - "127.0.0.1:${RUOTA_PORT:-8090}:8090"
+    environment:
+      # Accetta nome e https comunicati dal proxy, così il QR porta all'indirizzo giusto.
+      # Mai senza il proxy davanti: chiunque potrebbe falsificarli.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
