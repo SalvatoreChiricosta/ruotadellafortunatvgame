@@ -17,7 +17,7 @@ const LOSS_TEXT = {
 // Un colore per ogni valore: lo stesso importo si riconosce ovunque sia. 2.000 è arcobaleno per non confondersi con 200
 const WEDGE_COLORS = {
   100: "#3f88c5", 200: "#8e44ad", 300: "#f3722c", 400: "#2a9d8f", 500: "#2f4fc4", 600: "#d63384",
-  800: "#5b9a2f", 1000: "#8d5524", 1500: "#5c6b7a", 2000: "url(#rainbow)", 5000: "#e01e37",
+  800: "#5b9a2f", 1000: "#8d5524",
 };
 const RAINBOW = ["#e01e37", "#f3722c", "#f4c542", "#43aa4b", "#1d9bd1", "#3d4fd1", "#9b3fc4"];
 
@@ -80,6 +80,7 @@ function render(s) {
   $("game").hidden = inLobby || over;
   $("over").hidden = !over;
   renderFinal(s);
+  renderTriplete(s);
 
   if (inLobby) {
     if (previous?.phase === "Lobby" && s.players.length > previous.players.length) sound.play("join");
@@ -91,6 +92,7 @@ function render(s) {
   }
 
   $("round").textContent = isFinal(s) ? "Round finale"
+    : inTriplete(s) ? `Triplete · frase ${s.manche.number} di 3`
     : s.totalRounds ? `Round ${s.round} di ${s.totalRounds}` : `Round ${s.round}`;
   $("category").textContent = s.category ?? "";
   updateWheel(s.wheel);
@@ -183,6 +185,7 @@ function renderScores(s) {
     const li = list.children[i];
     li.classList.toggle("current", p.id === s.currentId && s.phase !== "RoundOver" && s.phase !== "FinalOver");
     li.classList.toggle("offline", !p.online);
+    li.classList.toggle("locked", inTriplete(s) && s.manche.lockedOut.includes(p.id));
     li.classList.toggle("has-jolly", p.jolly);
     li.querySelector(".total span").textContent = euro(p.total);
     const banked = p.total - li.total; // round vinto: i soldi passano nel salvadanaio, non si perdono
@@ -227,14 +230,18 @@ function renderFinal(s) {
   $("final-name").textContent = finalist ? `${finalist.avatar} ${finalist.name}` : "";
   $("final-prize").textContent = `Premio ${euro(s.finalPrize)}`;
 
-  const el = $("countdown");
-  if (s.phase !== "FinalSolve") {
+  startCountdown($("countdown"), s.phase === "FinalSolve" ? s.finalMsLeft : null);
+}
+
+/** Conto alla rovescia sul pannello; null = nessuno. Solo grafica: la scadenza vera la decide il server. */
+function startCountdown(el, msLeft) {
+  clearInterval(countdownTimer);
+  if (msLeft === null) {
     el.textContent = "";
     lastBeep = null;
     return;
   }
-  // Solo grafica: la scadenza vera la decide il server
-  const end = performance.now() + s.finalMsLeft;
+  const end = performance.now() + msLeft;
   const tick = () => {
     const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
     el.textContent = seconds;
@@ -246,6 +253,31 @@ function renderFinal(s) {
   };
   tick();
   countdownTimer = setInterval(tick, 200);
+}
+
+const inTriplete = (s) => s.phase.startsWith("Triplete");
+
+function renderTriplete(s) {
+  // Dopo la terza frase il pannello resta, con i vincitori, finché il conduttore non va avanti
+  const visible = !!s.manche && (inTriplete(s) || s.phase === "RoundOver");
+  $("triplete-panel").hidden = !visible;
+  if (!visible) return;
+  $("wheel-wrap").hidden = true;
+
+  $("manches").replaceChildren(...[0, 1, 2].map((i) => {
+    const li = document.createElement("li");
+    const done = i < s.manche.winners.length;
+    const winner = s.players.find((p) => p.id === s.manche.winners[i]);
+    li.textContent = winner ? winner.avatar : done ? "✖" : i + 1;
+    li.className = winner ? "won" : done ? "lost" : i === s.manche.number - 1 ? "now" : "";
+    return li;
+  }));
+
+  const booked = s.phase === "TripleteAnswer" ? s.players.find((p) => p.id === s.currentId) : null;
+  $("triplete-name").textContent = booked ? `${booked.avatar} ${booked.name}`
+    : s.phase === "TripleteReveal" ? "Prenotatevi!" : "";
+  $("triplete-prize").textContent = `${euro(s.manche.prize)} a frase · ${euro(s.manche.sweepPrize)} con tre su tre`;
+  startCountdown($("triplete-count"), s.manche.answerMsLeft);
 }
 
 function renderOver(s) {
@@ -319,7 +351,7 @@ function buildWheel(wedges) {
   }
 
   wedges.forEach((w, i) => {
-    const fill = w.kind === "Bankrupt" ? "#111" : w.kind === "Pass" ? "#f2f2f2" : w.kind === "Jolly" ? "#f4c542" : WEDGE_COLORS[w.value] ?? "#457b9d";
+    const fill = w.kind === "Bankrupt" ? "#111" : w.kind === "Pass" ? "#f2f2f2" : w.kind === "Jolly" ? "#f4c542" : w.top ? "url(#rainbow)" : WEDGE_COLORS[w.value] ?? "#457b9d";
     const label = labelOf(w);
     const { size, cap } = fits.get(groupOf(w));
     // La scritta parte dal bordo, dove lo spicchio è più largo, e va verso il centro
@@ -366,7 +398,13 @@ function playEvent(d) {
     case "jolly": return sound.play(d.used ? "jolly" : "pass");
     case "skip": return sound.play("pass");
     case "solved": return sound.play("solved");
-    case "final": return sound.play("final");
+    case "final":
+    case "manche": return sound.play("final");
+    case "tile": return sound.play("tick");
+    case "book": return sound.play("join");
+    case "bookLost": return sound.play("wrong");
+    case "mancheLost": return sound.play("timeUp");
+    case "mancheWon": return sound.play(d.sweep ? "victory" : "solved");
     case "finalLetters": return d.found > 0 ? sound.play("letters", d.found) : sound.play("wrong");
     case "finalWon": return sound.play("victory");
     case "finalLost": return sound.play("timeUp");
@@ -423,6 +461,25 @@ function handleEvent(s) {
       break;
     case "jolly":
       msg.textContent = d.used ? `${playerName(d.player)} usa il Jolly!` : `Tocca a ${playerName(s.currentId)}`;
+      break;
+    case "manche":
+      msg.textContent = `Frase ${d.number}: chi la sa si prenoti!`;
+      wedge.textContent = "";
+      break;
+    case "tile":
+      break;
+    case "book":
+      msg.textContent = `${playerName(d.player)} ha prenotato: qual è la frase?`;
+      break;
+    case "bookLost":
+      msg.textContent = `${playerName(d.player)}: ${d.reason}` + (d.over ? ". Nessuno la indovina!" : ". Si continua!");
+      break;
+    case "mancheLost":
+      msg.textContent = "Tabellone completo: nessuno la indovina!";
+      break;
+    case "mancheWon":
+      msg.textContent = d.sweep ? `TRIPLETTA di ${playerName(d.player)}! ${euro(s.manche.sweepPrize)} in tutto`
+        : `${playerName(d.player)} indovina! +${euro(d.earned)}`;
       break;
     case "final":
       msg.textContent = `${playerName(d.player)} sceglie 3 consonanti e 1 vocale`;

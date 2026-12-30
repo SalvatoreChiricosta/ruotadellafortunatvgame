@@ -26,6 +26,8 @@ let socket = null;
 let state = null;
 let panel = "choose"; // choose | vowels | solve
 let retryDelay = 1000;
+let justBooked = false; // appena prenotati: il cursore va da solo sulla risposta
+let answerTimer = null;
 let finalPick = []; // lettere selezionate per il round finale, non ancora confermate
 
 // ---------- Collegamento ----------
@@ -152,7 +154,8 @@ function render(s) {
   if (previousPhase !== s.phase || previousPlayer !== s.currentId) {
     panel = "choose";
     finalPick = [];
-    if (s.phase === "FinalSolve") $("solution").value = "";
+    if (s.phase === "FinalSolve" || s.phase === "TripleteAnswer") $("solution").value = "";
+    justBooked = s.phase === "TripleteAnswer";
   }
   renderGame(s);
 }
@@ -232,6 +235,7 @@ function renderLobby(s) {
   $("wait-lobby").hidden = host;
   $("rounds").value = String(s.rounds);
   $("final-round").checked = s.finalRound;
+  $("triplete-option").checked = s.triplete;
   $("nerd").checked = s.nerd;
   if (host) {
     const select = $("add-avatar");
@@ -269,11 +273,17 @@ function renderLobby(s) {
 function renderGame(s) {
   const cur = current();
   const isFinal = ["FinalLetters", "FinalSolve", "FinalOver"].includes(s.phase);
-  const roundText = isFinal ? "Round finale" : s.totalRounds ? `Round ${s.round}/${s.totalRounds}` : `Round ${s.round}`;
+  const triplete = s.phase.startsWith("Triplete");
+  const tripleteDone = s.phase === "RoundOver" && !!s.manche;
+  const roundText = isFinal ? "Round finale" : triplete ? `Triplete · frase ${s.manche.number} di 3` : tripleteDone ? "Triplete" : s.totalRounds ? `Round ${s.round}/${s.totalRounds}` : `Round ${s.round}`;
   $("turn").innerHTML = "";
   const turnLine = document.createElement("div");
   turnLine.textContent = s.phase === "GameOver" ? "Partita finita!"
+    : tripleteDone ? "Triplete concluso!"
     : s.phase === "RoundOver" ? "Frase risolta!"
+    : s.phase === "TripleteReveal" ? "Prenotati quando la sai!"
+    : s.phase === "TripleteOver" ? "Frase conclusa!"
+    : s.phase === "TripleteAnswer" && !myTurn() ? `${cur.name} sta rispondendo…`
     : s.phase === "Spinning" ? "La ruota gira…"
     : s.phase === "FinalOver" ? "Round finale concluso!"
     : myTurn() ? (actingForLocal() ? `Tocca a ${cur.name} (giochi tu per lui)` : "Tocca a te!")
@@ -290,16 +300,19 @@ function renderGame(s) {
   }
   $("board").textContent = rows.filter((r) => r.trim()).join("\n");
   renderLog(s.log ?? []);
+  renderBooking(s);
 
-  const acting = myTurn() && ["ChooseAction", "CallConsonant", "JollyDecision", "FinalLetters", "FinalSolve"].includes(s.phase);
+  const acting = myTurn() && ["ChooseAction", "CallConsonant", "JollyDecision", "FinalLetters", "FinalSolve", "TripleteAnswer"].includes(s.phase);
   $("actions").hidden = !acting;
   $("host-round").hidden = !(s.you?.host && s.phase === "RoundOver");
   if (s.you?.host && s.phase === "RoundOver") renderNextRound(s);
-  $("next-title").textContent = !s.roundsFinished ? "Prossimo round" : s.canStartFinal ? "Round finale" : "Partita conclusa";
+  $("host-manche").hidden = !(s.you?.host && s.phase === "TripleteOver");
+  $("start-triplete").hidden = !s.canStartTriplete;
+  $("next-title").textContent = !s.roundsFinished ? "Prossimo round" : s.canStartTriplete ? "Triplete" : s.canStartFinal ? "Round finale" : "Partita conclusa";
   $("next").hidden = s.roundsFinished;
   $("start-final").hidden = !s.canStartFinal;
   // Dopo l'ultimo round senza finale non c'è più niente da scegliere: resta la classifica
-  const onlyRanking = s.roundsFinished && !s.canStartFinal;
+  const onlyRanking = s.roundsFinished && !s.canStartFinal && !s.canStartTriplete;
   $("next-choice").hidden = onlyRanking;
   $("end").hidden = !!s.totalRounds && !onlyRanking;
   $("end").textContent = onlyRanking ? "Classifica finale" : "Chiudi la partita";
@@ -317,8 +330,12 @@ function renderGame(s) {
   const show = (id, visible) => { $(id).hidden = !visible; };
   show("choose", s.phase === "ChooseAction" && panel === "choose");
   show("vowels", s.phase === "ChooseAction" && panel === "vowels");
-  show("solve-form", (s.phase === "ChooseAction" && panel === "solve") || s.phase === "FinalSolve");
-  show("cancel-solve", s.phase !== "FinalSolve");
+  show("solve-form", (s.phase === "ChooseAction" && panel === "solve") || s.phase === "FinalSolve" || s.phase === "TripleteAnswer");
+  show("cancel-solve", s.phase === "ChooseAction");
+  if (justBooked) {
+    justBooked = false;
+    $("solution").focus();
+  }
   show("final-letters", s.phase === "FinalLetters");
   show("consonants", s.phase === "CallConsonant");
   show("jolly", s.phase === "JollyDecision");
@@ -332,6 +349,43 @@ function renderGame(s) {
   if (s.phase === "JollyDecision") {
     $("jolly-text").textContent = `Attenzione: ${LOSS_TEXT[s.pendingLoss] ?? "stai per perdere il turno"}. Vuoi usare il Jolly 🃏?`;
   }
+}
+
+// Triplete: pulsante di prenotazione e tempo per rispondere
+function renderBooking(s) {
+  const open = s.phase === "TripleteReveal";
+  const mine = s.players.filter((p) => p.plays && (p.id === s.you?.id || (s.you?.host && p.local)));
+  $("booking").hidden = !open || mine.length === 0;
+
+  // I pulsanti si rifanno solo se cambiano: una casella scoperta non deve far perdere il tocco
+  const key = open ? mine.map((p) => p.id + s.manche.lockedOut.includes(p.id)).join() : "";
+  if (open && $("booking").dataset.key !== key) {
+    $("booking").replaceChildren(...mine.map((p) => {
+      const out = s.manche.lockedOut.includes(p.id);
+      const b = document.createElement("button");
+      b.className = "book";
+      b.textContent = out ? `${p.avatar} ${p.name}: hai già sbagliato` : mine.length === 1 ? "PRENOTA!" : `${p.avatar} ${p.name} PRENOTA!`;
+      b.disabled = out;
+      const book = () => {
+        navigator.vibrate?.(60);
+        send(p.id === s.you.id ? { t: "book" } : { t: "book", as: p.id });
+      };
+      // Conta l'istante in cui si tocca, non quello in cui si alza il dito; click serve alla tastiera
+      b.addEventListener("pointerdown", book);
+      b.addEventListener("click", (e) => { if (e.detail === 0) book(); });
+      return b;
+    }));
+  }
+  $("booking").dataset.key = key;
+
+  clearInterval(answerTimer);
+  const left = s.phase === "TripleteAnswer" ? s.manche.answerMsLeft : null;
+  $("answer-time").hidden = left === null;
+  if (left === null) return;
+  const end = performance.now() + left;
+  const tick = () => { $("answer-time").textContent = `⏱ ${Math.max(0, Math.ceil((end - performance.now()) / 1000))}`; };
+  tick();
+  answerTimer = setInterval(tick, 200);
 }
 
 // Ultime mosse, dalla più recente
@@ -432,6 +486,9 @@ $("add-form").addEventListener("submit", (e) => {
 $("rounds").onchange = () => send({ t: "rounds", rounds: Number($("rounds").value) });
 $("start").onclick = () => send({ t: "start" });
 $("final-round").onchange = (e) => send({ t: "finalRound", use: e.target.checked });
+$("triplete-option").onchange = (e) => send({ t: "tripleteOption", use: e.target.checked });
+$("start-triplete").onclick = () => send({ t: "triplete" });
+$("next-manche").onclick = () => send({ t: "nextManche" });
 $("nerd").onchange = (e) => send({ t: "nerd", use: e.target.checked });
 $("host-plays").onchange = (e) => send({ t: "plays", use: e.target.checked });
 $("skip").onclick = () => send({ t: "skip", id: state.currentId });

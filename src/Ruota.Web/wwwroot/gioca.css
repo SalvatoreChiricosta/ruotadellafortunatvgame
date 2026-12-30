@@ -71,6 +71,14 @@ form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
   overflow-x: auto;
 }
 
+/* Triplete */
+.booking { display: grid; gap: 0.7rem; }
+.book { min-height: 7rem; font-size: 1.7rem; font-weight: 700; color: #fff; background: radial-gradient(circle at 50% 30%, #ff5964, #b3121f); border: 4px solid #fff; border-radius: 24px; touch-action: manipulation; user-select: none; }
+.book:active { transform: scale(0.97); }
+.book:disabled { min-height: 3.5rem; font-size: 1rem; background: #34437a; }
+.answer-time { margin: 0 0 0.6rem; text-align: center; font-size: 2rem; font-weight: 700; color: #f4c542; }
+.solve .hint { flex: 1 1 100%; margin: 0.3rem 0 0; font-size: 0.9rem; }
+
 /* Ultime mosse: la più recente in evidenza, le altre più piccole */
 .log { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.25rem; font-size: 0.85rem; color: #9aa5c8; }
 .log li { border-left: 4px solid #34437a; padding: 0.15rem 0.6rem; }

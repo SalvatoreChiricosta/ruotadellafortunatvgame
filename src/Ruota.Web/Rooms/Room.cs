@@ -67,15 +67,27 @@ public sealed class Room
 
     // Un solo mazzo per stanza: anche nelle partite successive non si ripetono le frasi già uscite
     private readonly PhraseDeck _deck;
+    private readonly TripletDeck _tripletDeck;
 
-    public Room(string code, string title, IReadOnlyList<PhraseEntry> phrases, IRandomSource random, TimeProvider time, TimeSpan finalTime)
+    private bool _triplete;
+    private readonly TimeSpan _letterTime;
+    private readonly TimeSpan _answerTime;
+    private DateTimeOffset _answerDeadline;
+    private ITimer? _tripleteTimer; // prossima casella, oppure scadenza della risposta
+    private int _tripleteStep; // cambia a ogni avvio: un timer già scattato ma superato si riconosce e non fa niente
+
+    public Room(string code, RuotaOptions options, IReadOnlyList<PhraseEntry> phrases, IReadOnlyList<Triplet> triplets, IRandomSource random, TimeProvider time)
     {
         Code = code;
-        _title = title;
+        _title = options.Title;
         _random = random;
         _deck = new PhraseDeck(phrases, random);
         Time = time;
-        _finalTime = finalTime;
+        _finalTime = TimeSpan.FromSeconds(options.FinalSeconds);
+        _letterTime = TimeSpan.FromSeconds(options.TripleteLetterSeconds);
+        _answerTime = TimeSpan.FromSeconds(options.TripleteAnswerSeconds);
+        _tripletDeck = new TripletDeck(triplets, random);
+        _triplete = !_tripletDeck.IsEmpty;
         LastActivity = time.GetUtcNow();
     }
 
@@ -185,6 +197,13 @@ public sealed class Room
                     _finalRound = msg.Use;
                     break;
 
+                case "tripleteOption":
+                    RequireHost(seat);
+                    RequireLobby();
+                    if (msg.Use && _tripletDeck.IsEmpty) throw new GameRuleException("Nel file delle frasi non ci sono terzetti per il Triplete.");
+                    _triplete = msg.Use;
+                    break;
+
                 case "nerd":
                     // Frasi su anime e videogiochi: da spente spariscono anche dalle scelte già fatte
                     RequireHost(seat);
@@ -244,7 +263,7 @@ public sealed class Room
                     RequireLobby();
                     var playing = _seats.Where(s => s.Plays).ToList();
                     if (playing.Count < 1) throw new GameRuleException("Serve almeno un giocatore.");
-                    var options = new GameOptions { Rounds = _rounds == 0 ? null : _rounds, FinalRound = _finalRound };
+                    var options = new GameOptions { Rounds = _rounds == 0 ? null : _rounds, FinalRound = _finalRound, Triplete = _triplete };
                     _game = new Game(
                         playing.Select(s => new PlayerState(s.Id, s.Name)),
                         options,
@@ -320,6 +339,11 @@ public sealed class Room
                     {
                         var game = RequireGame();
                         var actor = Actor(seat, msg.As);
+                        if (game.Phase == GamePhase.TripleteAnswer)
+                        {
+                            AnswerTriplete(game, actor, msg.Text ?? "");
+                            break;
+                        }
                         if (game.Phase == GamePhase.FinalSolve)
                         {
                             SolveFinal(game, actor, msg.Text ?? "");
@@ -352,6 +376,34 @@ public sealed class Room
                     _log.Clear();
                     Event(new { kind = "round" });
                     break;
+
+                case "triplete":
+                    {
+                        RequireHost(seat);
+                        var game = RequireGame();
+                        // Controllo prima di consumare un terzetto del mazzo
+                        if (!game.CanStartTriplete) throw new GameRuleException("Il Triplete non si può avviare adesso.");
+                        game.StartTriplete(_tripletDeck.Next(_deck.IncludeNerd));
+                        StartManche();
+                        break;
+                    }
+
+                case "nextManche":
+                    RequireHost(seat);
+                    RequireGame().StartNextManche();
+                    StartManche();
+                    break;
+
+                case "book":
+                    {
+                        var game = RequireGame();
+                        var actor = Actor(seat, msg.As);
+                        game.Book(actor);
+                        _answerDeadline = Time.GetUtcNow() + _answerTime;
+                        ScheduleTriplete(_answerTime);
+                        Event(new { kind = "book", player = actor });
+                        break;
+                    }
 
                 case "final":
                     {
@@ -416,6 +468,96 @@ public sealed class Room
                 Log(spin.Player, $"{game.LastWedge!.Label}{lost}", false);
             }
             Event(new { kind = "wedge", player = spin.Player, label = game.LastWedge!.Label, loss = spin.Loss.ToString() });
+        }
+
+        await BroadcastAsync();
+    }
+
+    // ---------- Triplete ----------
+
+    private void StartManche()
+    {
+        _log.Clear();
+        ScheduleTriplete(_letterTime * 2); // il tempo di leggere l'argomento
+        Event(new { kind = "manche", number = _game!.TripleteWinners.Count + 1 });
+    }
+
+    private void AnswerTriplete(Game game, Guid actor, string answer)
+    {
+        // Il timer può scattare con un attimo di ritardo: fa fede la scadenza
+        if (Time.GetUtcNow() >= _answerDeadline)
+        {
+            LoseBooking(game, "tempo scaduto");
+            return;
+        }
+
+        var result = game.AnswerTriplete(actor, answer);
+        if (!result.RoundWon)
+        {
+            AfterLostBooking(game, actor, "risposta sbagliata");
+            return;
+        }
+
+        StopTripleteTimer();
+        var sweep = game.TripleteWinners.Count == Game.TripleteLength && game.TripleteWinners.All(w => w == actor);
+        Log(actor, sweep ? $"fa tripletta! {Money.Format(game.TripleteSweepPrize)} in tutto" : $"indovina! +{Money.Format(result.Earned)}", true);
+        Event(new { kind = "mancheWon", player = actor, earned = result.Earned, sweep });
+    }
+
+    private void LoseBooking(Game game, string reason)
+    {
+        var player = game.Current.Id;
+        game.ExpireBooking();
+        AfterLostBooking(game, player, reason);
+    }
+
+    private void AfterLostBooking(Game game, Guid player, string reason)
+    {
+        Log(player, reason, false);
+        if (game.Phase == GamePhase.TripleteReveal) ScheduleTriplete(_letterTime);
+        else StopTripleteTimer();
+        Event(new { kind = "bookLost", player, reason, over = game.Phase != GamePhase.TripleteReveal });
+    }
+
+    private void ScheduleTriplete(TimeSpan delay)
+    {
+        StopTripleteTimer();
+        var step = _tripleteStep;
+        _tripleteTimer = Time.CreateTimer(_ => _ = OnTripleteTimerAsync(step), null, delay, Timeout.InfiniteTimeSpan);
+    }
+
+    private void StopTripleteTimer()
+    {
+        _tripleteStep++;
+        _tripleteTimer?.Dispose();
+        _tripleteTimer = null;
+    }
+
+    private async Task OnTripleteTimerAsync(int step)
+    {
+        lock (_lock)
+        {
+            // Mentre il timer scattava può essere arrivata una prenotazione o una risposta
+            if (step != _tripleteStep || _game is not { } game) return;
+
+            if (game.Phase == GamePhase.TripleteAnswer)
+            {
+                LoseBooking(game, "tempo scaduto");
+            }
+            else if (game.Phase == GamePhase.TripleteReveal)
+            {
+                game.RevealTile();
+                if (game.Phase == GamePhase.TripleteReveal)
+                {
+                    ScheduleTriplete(_letterTime);
+                    Event(new { kind = "tile" });
+                }
+                else
+                {
+                    StopTripleteTimer();
+                    Event(new { kind = "mancheLost" });
+                }
+            }
         }
 
         await BroadcastAsync();
@@ -507,6 +649,19 @@ public sealed class Room
             rounds = _rounds,
             finalRound = _finalRound,
             nerd = _deck.IncludeNerd,
+            triplete = _triplete,
+            canStartTriplete = game?.CanStartTriplete ?? false,
+            manche = game is null || (!game.InTriplete && game.TripleteWinners.Count == 0) ? null : new
+            {
+                number = game.TripleteWinners.Count + (game.Phase is GamePhase.TripleteReveal or GamePhase.TripleteAnswer ? 1 : 0),
+                winners = game.TripleteWinners,
+                lockedOut = game.LockedOut,
+                prize = game.TripletePrize,
+                sweepPrize = game.TripleteSweepPrize,
+                answerMsLeft = game.Phase == GamePhase.TripleteAnswer
+                    ? Math.Max(0, (long)(_answerDeadline - Time.GetUtcNow()).TotalMilliseconds)
+                    : (long?)null,
+            },
             canStartFinal = game?.CanStartFinal ?? false,
             roundsFinished = game?.RoundsFinished ?? false,
             finalPrize = game?.FinalPrize,
@@ -539,16 +694,17 @@ public sealed class Room
                     jolly = p?.HasJolly ?? false,
                 };
             }),
-            currentId = _spin?.Player ?? game?.Current.Id,
+            // Nel Triplete non è il turno di nessuno finché qualcuno non si prenota
+            currentId = game?.Phase is GamePhase.TripleteReveal or GamePhase.TripleteOver ? null : _spin?.Player ?? game?.Current.Id,
             category = puzzle?.Category,
             // La frase viaggia solo mascherata: nessun telefono può leggere la soluzione
-            board = puzzle?.Lines.Select(l => new { row = l.Row, col = l.Column, text = Mask(puzzle, l.Text) }),
+            board = puzzle?.MaskedLines.Select(l => new { row = l.Row, col = l.Column, text = l.Text }),
             called = game is null ? "" : string.Concat(game.CalledLetters.OrderBy(c => c)),
             canSpin = puzzle?.HasHiddenConsonants ?? false,
             vowelCost = 500,
             log = _log,
             // Mentre gira resta quella di prima: il cambio dello spicchio Jolly anticiperebbe il turno
-            wheel = (_spin?.Wheel ?? game?.Wheel ?? Wheel.Default).Wedges.Select(w => new { label = w.Label, kind = w.Kind.ToString(), value = w.Value }),
+            wheel = (_spin?.Wheel ?? game?.Wheel ?? Wheel.Default).Wedges.Select(w => new { label = w.Label, kind = w.Kind.ToString(), value = w.Value, top = w.Top }),
             wedge = _spin is null ? game?.LastWedge?.Label : null,
             pendingLoss = _spin is null ? game?.PendingLoss.ToString() : null,
             leaders = game is { Phase: GamePhase.GameOver } ? game.Leaders().Select(p => p.Id) : null,
@@ -557,9 +713,6 @@ public sealed class Room
             you = viewer is null ? null : new { id = viewer.Id, host = viewer.IsHost, token = viewer.Token },
         };
     }
-
-    private static string Mask(Puzzle puzzle, string text) =>
-        string.Concat(text.Select(c => Letters.BaseLetter(c) is { } l && !puzzle.IsRevealed(l) ? '_' : c));
 
     // ---------- Supporto ----------
 

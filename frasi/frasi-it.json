@@ -552,5 +552,279 @@
         "Il tutorial che non finisce mai"
       ]
     }
+  ],
+  "triplete": [
+    {
+      "tema": "Il mare",
+      "frasi": [
+        "La sabbia bollente",
+        "Il bagnino sulla torretta",
+        "Raccogliere conchiglie dopo la mareggiata"
+      ]
+    },
+    {
+      "tema": "La montagna",
+      "frasi": [
+        "Gli scarponi chiodati",
+        "Il bivacco sotto la parete",
+        "Marmotte e stambecchi oltre il ghiacciaio"
+      ]
+    },
+    {
+      "tema": "La scuola",
+      "frasi": [
+        "La campanella suona",
+        "Interrogazione a sorpresa",
+        "Copiare la versione di latino dal compagno"
+      ]
+    },
+    {
+      "tema": "La pizza",
+      "frasi": [
+        "Il forno a legna",
+        "La mozzarella che fila",
+        "Impasto lievitato per quarantotto ore"
+      ]
+    },
+    {
+      "tema": "Il Natale",
+      "frasi": [
+        "Le palline colorate",
+        "Il bue e l'asinello nel presepe",
+        "Zampognari infreddoliti sotto la finestra"
+      ]
+    },
+    {
+      "tema": "Lo spazio",
+      "frasi": [
+        "Gli anelli di Saturno",
+        "La sonda atterra su Marte",
+        "Astronauti a passeggio senza gravità"
+      ]
+    },
+    {
+      "tema": "Il calcio",
+      "frasi": [
+        "Il pallone d'oro",
+        "La barriera sul tiro piazzato",
+        "Pareggio agguantato durante il recupero"
+      ]
+    },
+    {
+      "tema": "L'antica Roma",
+      "frasi": [
+        "Le terme di Caracalla",
+        "I gladiatori nell'arena",
+        "Un acquedotto lungo quaranta miglia"
+      ]
+    },
+    {
+      "tema": "La Sicilia",
+      "frasi": [
+        "La valle dei templi",
+        "La granita con la brioche",
+        "Pupi siciliani nei vicoli di Palermo"
+      ]
+    },
+    {
+      "tema": "Venezia",
+      "frasi": [
+        "Il ponte dei sospiri",
+        "Il gondoliere sotto Rialto",
+        "Passerelle e stivali contro l'acqua alta"
+      ]
+    },
+    {
+      "tema": "La cucina",
+      "frasi": [
+        "Il mestolo di legno",
+        "La pentola a pressione fischia",
+        "Soffritto dimenticato sul fornello acceso"
+      ]
+    },
+    {
+      "tema": "Gli insetti",
+      "frasi": [
+        "La cicala canta",
+        "La libellula sullo stagno",
+        "Scarabeo stercorario che rotola la pallina"
+      ]
+    },
+    {
+      "tema": "Il treno",
+      "frasi": [
+        "Il binario tre",
+        "Il controllore chiede il biglietto",
+        "Coincidenza persa per colpa dello sciopero"
+      ]
+    },
+    {
+      "tema": "Il teatro",
+      "frasi": [
+        "Si apre il sipario",
+        "Il suggeritore nella buca",
+        "Applausi scroscianti dal loggione gremito"
+      ]
+    },
+    {
+      "tema": "Il giardino",
+      "frasi": [
+        "Le rose rampicanti",
+        "L'annaffiatoio arrugginito",
+        "Potare la siepe con le cesoie affilate"
+      ]
+    },
+    {
+      "tema": "Le fiabe",
+      "frasi": [
+        "La scarpetta di cristallo",
+        "Lo specchio magico della regina",
+        "Un ranocchio trasformato dal bacio"
+      ]
+    },
+    {
+      "tema": "L'orchestra",
+      "frasi": [
+        "La tromba squillante",
+        "Il triangolo in fondo alla sala",
+        "Violini e oboi accordati prima del concerto"
+      ]
+    },
+    {
+      "tema": "La medicina",
+      "frasi": [
+        "Il termometro",
+        "Lo stetoscopio del dottore",
+        "Ricetta illeggibile scritta dal chirurgo"
+      ]
+    },
+    {
+      "tema": "L'inverno",
+      "frasi": [
+        "Il pupazzo di neve",
+        "Le castagne sul camino acceso",
+        "Spazzaneve bloccati sulla statale"
+      ]
+    },
+    {
+      "tema": "Il computer",
+      "frasi": [
+        "La tastiera italiana",
+        "La password dimenticata",
+        "Schermata blu proprio durante la riunione"
+      ]
+    },
+    {
+      "tema": "La fattoria",
+      "frasi": [
+        "Il gallo canta all'alba",
+        "Il trattore nel campo di grano",
+        "Mungere le mucche prima della colazione"
+      ]
+    },
+    {
+      "tema": "L'arte",
+      "frasi": [
+        "Il pennello sottile",
+        "Gli affreschi della cappella",
+        "Restauro paziente di un mosaico bizantino"
+      ]
+    },
+    {
+      "tema": "I pirati",
+      "frasi": [
+        "La benda sull'occhio",
+        "Il pappagallo sulla spalla",
+        "Forziere sepolto sull'isola deserta"
+      ]
+    },
+    {
+      "tema": "Il meteo",
+      "frasi": [
+        "L'arcobaleno",
+        "Un fulmine a ciel sereno",
+        "Grandine improvvisa sul parabrezza"
+      ]
+    },
+    {
+      "tema": "La famiglia",
+      "frasi": [
+        "Il nonno racconta",
+        "La suocera arriva a pranzo",
+        "Cugini lontani riuniti per il matrimonio"
+      ]
+    },
+    {
+      "tema": "Dragon Ball",
+      "nerd": true,
+      "frasi": [
+        "La nuvola speedy",
+        "Il torneo Tenkaichi",
+        "Sette sfere del drago per evocare Shenron"
+      ]
+    },
+    {
+      "tema": "One Piece",
+      "nerd": true,
+      "frasi": [
+        "Il cappello di paglia",
+        "Il frutto del diavolo gommoso",
+        "Ciurma di Barbabianca a Marineford"
+      ]
+    },
+    {
+      "tema": "Pokémon",
+      "nerd": true,
+      "frasi": [
+        "La sfera poké",
+        "Lo starter di tipo fuoco",
+        "Team Rocket sconfitto ancora una volta"
+      ]
+    },
+    {
+      "tema": "Super Mario",
+      "nerd": true,
+      "frasi": [
+        "Il fungo gigante",
+        "Il tubo verde verso il castello",
+        "Salto lungo sopra due piante Piranha"
+      ]
+    },
+    {
+      "tema": "Naruto",
+      "nerd": true,
+      "frasi": [
+        "Il coprifronte",
+        "Il villaggio della foglia",
+        "Evocazione del rospo Gamabunta in battaglia"
+      ]
+    },
+    {
+      "tema": "Zelda",
+      "nerd": true,
+      "frasi": [
+        "La spada suprema",
+        "L'ocarina del tempo",
+        "Rupie nascoste dentro vasi e cespugli"
+      ]
+    },
+    {
+      "tema": "I giochi di ruolo",
+      "nerd": true,
+      "frasi": [
+        "Il dado da venti",
+        "La pozione di guarigione",
+        "Negromante di livello massimo contro il lich"
+      ]
+    },
+    {
+      "tema": "La sala giochi",
+      "nerd": true,
+      "frasi": [
+        "Il cabinato",
+        "Il record con tre iniziali",
+        "Monetine finite davanti al mostro finale"
+      ]
+    }
   ]
 }

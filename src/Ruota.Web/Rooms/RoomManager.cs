@@ -15,6 +15,12 @@ public sealed class RuotaOptions
     /// <summary>Secondi a disposizione per risolvere il round finale.</summary>
     public int FinalSeconds { get; set; } = 30;
 
+    /// <summary>Triplete: secondi tra una casella scoperta e la successiva.</summary>
+    public double TripleteLetterSeconds { get; set; } = 1.5;
+
+    /// <summary>Triplete: secondi per rispondere dopo la prenotazione.</summary>
+    public double TripleteAnswerSeconds { get; set; } = 30;
+
     /// <summary>Ore di inattività dopo le quali una stanza viene eliminata.</summary>
     public int RoomIdleHours { get; set; } = 6;
 }
@@ -26,6 +32,7 @@ public sealed class RoomManager
 
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly IReadOnlyList<PhraseEntry> _phrases;
+    private readonly IReadOnlyList<Triplet> _triplets;
     private readonly RuotaOptions _options;
     private readonly TimeProvider _time;
     private readonly IRandomSource _random = new SecureRandomSource();
@@ -38,7 +45,11 @@ public sealed class RoomManager
         var path = Path.IsPathRooted(_options.PhrasesPath)
             ? _options.PhrasesPath
             : Path.Combine(AppContext.BaseDirectory, _options.PhrasesPath);
-        var all = PhraseLoader.Load(File.ReadAllText(path));
+        var json = File.ReadAllText(path);
+        var triplets = PhraseLoader.LoadTriplets(json);
+        _triplets = triplets.Where(PhraseLoader.IsValid).ToArray();
+        foreach (var t in triplets.Except(_triplets)) logger.LogWarning("Terzetto scartato (servono tre frasi che entrano nel tabellone): {Theme}", t.Theme);
+        var all = PhraseLoader.Load(json);
         var invalid = PhraseLoader.Invalid(all);
         foreach (var p in invalid) logger.LogWarning("Frase scartata (non entra nel tabellone): {Text}", p.Text);
         _phrases = all.Except(invalid).ToArray();
@@ -53,7 +64,7 @@ public sealed class RoomManager
             {
                 for (var i = 0; i < span.Length; i++) span[i] = Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)];
             });
-            var room = new Room(code, _options.Title, _phrases, _random, _time, TimeSpan.FromSeconds(_options.FinalSeconds));
+            var room = new Room(code, _options, _phrases, _triplets, _random, _time);
             if (_rooms.TryAdd(code, room)) return room;
         }
     }

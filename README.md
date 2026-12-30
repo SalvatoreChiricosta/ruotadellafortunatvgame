@@ -12,11 +12,14 @@ Un gioco da fare in famiglia o con gli amici: si gira la ruota, si chiamano le l
 - Con 500 € puoi **comprare una vocale**.
 - Se hai capito la frase, **risolvi**: i soldi del round sono tuoi.
 - Attenzione a **Bancarotta** (perdi i soldi del round) e **Passa** (perdi il turno). Il **Jolly** ti salva, ma ce n'è solo uno per round.
+- Finiti i round c'è il **Triplete**: tre frasi sullo stesso argomento, sempre più difficili, che si scoprono da sole una lettera alla volta. Chi la sa si prenota e risponde: 1.000 € a frase, 5.000 € a chi le indovina tutte e tre.
 - Alla fine, chi ha guadagnato di più gioca il **round finale** contro il tempo.
 
 Le frasi sono più di 400, dai proverbi al cinema. Per gli appassionati si possono aggiungere quelle su anime e videogiochi.
 
 <br clear="right">
+
+Per rispondere si può scrivere oppure dettare, con il microfono 🎤 della tastiera del telefono.
 
 ## Come si lancia
 

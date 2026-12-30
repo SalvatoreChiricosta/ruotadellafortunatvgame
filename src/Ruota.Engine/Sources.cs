@@ -95,13 +95,39 @@ public sealed class PhraseDeck : IPuzzleSource
     }
 }
 
+/// <summary>Tre frasi sullo stesso argomento, dalla più facile alla più difficile.</summary>
+public sealed record Triplet(string Theme, IReadOnlyList<string> Phrases, bool Nerd = false);
+
+/// <summary>Mazzo dei terzetti: nessuno si ripete finché non sono usciti tutti.</summary>
+public sealed class TripletDeck(IReadOnlyList<Triplet> all, IRandomSource random)
+{
+    private readonly List<Triplet> _pending = [];
+
+    public bool IsEmpty => all.All(t => t.Nerd);
+
+    public IReadOnlyList<Puzzle> Next(bool includeNerd)
+    {
+        var candidates = _pending.Where(t => includeNerd || !t.Nerd).ToArray();
+        if (candidates.Length == 0)
+        {
+            candidates = all.Where(t => includeNerd || !t.Nerd).ToArray();
+            _pending.AddRange(candidates);
+        }
+
+        var chosen = candidates[random.Next(candidates.Length)];
+        _pending.Remove(chosen);
+        return chosen.Phrases.Select(p => Puzzle.Create(chosen.Theme, p)).ToArray();
+    }
+}
+
 /// <summary>
 /// Carica le frasi dal file JSON: { "categorie": [ { "nome": "...", "frasi": ["..."] } ] }.
 /// Una categoria con "nerd": true entra in gioco solo con l'opzione attiva.
 /// </summary>
 public static class PhraseLoader
 {
-    private sealed record FileModel(List<CategoryModel> Categorie);
+    private sealed record FileModel(List<CategoryModel> Categorie, List<TripletModel>? Triplete = null);
+    private sealed record TripletModel(string Tema, List<string> Frasi, bool Nerd = false);
     private sealed record CategoryModel(string Nome, List<string> Frasi, bool Nerd = false);
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
@@ -115,6 +141,17 @@ public static class PhraseLoader
             .SelectMany(c => c.Frasi.Select(f => new PhraseEntry(c.Nome, f, c.Nerd)))
             .ToArray();
     }
+
+    /// <summary>I terzetti del Triplete: "triplete": [ { "tema": "...", "frasi": [facile, media, difficile] } ]. Facoltativi.</summary>
+    public static IReadOnlyList<Triplet> LoadTriplets(string json) =>
+        (JsonSerializer.Deserialize<FileModel>(json, Options)?.Triplete ?? [])
+            .Select(t => new Triplet(t.Tema, t.Frasi, t.Nerd))
+            .ToArray();
+
+    /// <summary>Un terzetto si può usare se ha tre frasi e tutte entrano nel tabellone.</summary>
+    public static bool IsValid(Triplet triplet) =>
+        triplet.Phrases.Count == Game.TripleteLength
+        && Invalid(triplet.Phrases.Select(p => new PhraseEntry(triplet.Theme, p))).Count == 0;
 
     /// <summary>Le frasi che non si possono usare (non entrano nel tabellone o senza lettere).</summary>
     public static IReadOnlyList<PhraseEntry> Invalid(IEnumerable<PhraseEntry> phrases) =>

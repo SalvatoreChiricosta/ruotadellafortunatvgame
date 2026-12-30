@@ -4,6 +4,7 @@ namespace Ruota.Engine;
 public sealed class Puzzle
 {
     private readonly HashSet<char> _revealed = [];
+    private readonly HashSet<int> _revealedTiles = []; // caselle scoperte una alla volta (Triplete)
 
     private Puzzle(string category, string text, IReadOnlyList<BoardLine> lines)
     {
@@ -49,16 +50,43 @@ public sealed class Puzzle
         }
     }
 
+    /// <summary>Scopre una sola casella coperta a caso, anche se la stessa lettera compare altrove.</summary>
+    public void RevealRandomTile(IRandomSource random)
+    {
+        var hidden = Enumerable.Range(0, Text.Length).Where(IsHidden).ToArray();
+        if (hidden.Length > 0) _revealedTiles.Add(hidden[random.Next(hidden.Length)]);
+    }
+
+    private bool IsHidden(int index) =>
+        Letters.BaseLetter(Text[index]) is { } l && !_revealed.Contains(l) && !_revealedTiles.Contains(index);
+
     private IEnumerable<char> HiddenLetters =>
-        Text.Select(Letters.BaseLetter).OfType<char>().Where(l => !_revealed.Contains(l));
+        Enumerable.Range(0, Text.Length).Where(IsHidden).Select(i => Letters.BaseLetter(Text[i])!.Value);
 
     public bool HasHiddenConsonants => HiddenLetters.Any(Letters.IsConsonant);
     public bool HasHiddenVowels => HiddenLetters.Any(Letters.IsVowel);
     public bool IsFullyRevealed => !HiddenLetters.Any();
 
     /// <summary>Il testo come lo vede il pubblico: lettere coperte sostituite da '_', il resto visibile.</summary>
-    public string Masked => string.Concat(Text.Select(c =>
-        Letters.BaseLetter(c) is { } l && !_revealed.Contains(l) ? '_' : c));
+    public string Masked => string.Concat(Text.Select((c, i) => IsHidden(i) ? '_' : c));
 
-    public bool IsSolution(string answer) => Letters.ComparisonKey(answer) == Letters.ComparisonKey(Text);
+    /// <summary>Le righe del tabellone come le vede il pubblico.</summary>
+    public IReadOnlyList<BoardLine> MaskedLines
+    {
+        get
+        {
+            // Le righe, unite da uno spazio, ricompongono il testo: ognuna ne è un tratto
+            var masked = Masked;
+            var start = 0;
+            var result = new List<BoardLine>();
+            foreach (var line in Lines)
+            {
+                result.Add(line with { Text = masked.Substring(start, line.Text.Length) });
+                start += line.Text.Length + 1;
+            }
+            return result;
+        }
+    }
+
+    public bool IsSolution(string answer) => Letters.AnswerKey(answer) == Letters.AnswerKey(Text);
 }

@@ -160,6 +160,18 @@ h1 {
 .countdown { font-size: 24vh; line-height: 1.1; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; min-height: 27vh; }
 .countdown.hurry { color: #ff5964; }
 
+/* Triplete: tre bollini con l'animale di chi ha vinto ogni frase */
+.countdown.small { font-size: 15vh; min-height: 17vh; }
+#triplete-name { min-height: 8vh; }
+#triplete-prize { font-size: 2.6vh; }
+.manches { list-style: none; display: flex; justify-content: center; gap: 1.2vw; margin: 1.5vh 0; padding: 0; }
+.manches li { width: 9vh; height: 9vh; display: grid; place-items: center; border-radius: 50%; font-size: 4.4vh; font-weight: 700; background: var(--panel); border: 0.5vh solid #2b3f7a; color: var(--muted); }
+.manches .now { border-color: var(--gold); color: var(--gold); }
+.manches .won { background: var(--gold); border-color: #fff; font-size: 5.6vh; }
+.manches .lost { color: #ff5964; }
+.scores li.locked { opacity: 0.5; filter: grayscale(0.7); }
+.scores li.locked::after { content: "✖"; position: absolute; right: 1vw; top: 0.5vh; font-size: 4vh; color: #ff5964; }
+
 /* Punteggi: un riquadro per giocatore, con il suo colore (--player) */
 .scores {
   display: flex;
