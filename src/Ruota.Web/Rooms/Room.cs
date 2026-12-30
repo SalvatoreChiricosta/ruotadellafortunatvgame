@@ -5,10 +5,11 @@ using Ruota.Engine;
 namespace Ruota.Web.Rooms;
 
 /// <summary>Un posto in partita: un giocatore con il suo telefono, oppure "locale" (gioca dal telefono del conduttore).</summary>
-public sealed class Seat(Guid id, string name, string? token, bool local)
+public sealed class Seat(Guid id, string name, string avatar, string? token, bool local)
 {
     public Guid Id { get; } = id;
     public string Name { get; } = name;
+    public string Avatar { get; } = avatar;
     public string? Token { get; } = token;
     public bool Local { get; } = local;
     public bool IsHost { get; set; }
@@ -101,7 +102,7 @@ public sealed class Room
     /// Ingresso di un telefono: con un token noto riprende il suo posto; altrimenti, solo in lobby,
     /// crea un nuovo giocatore. Il primo che entra è il conduttore.
     /// </summary>
-    public (Connection? Connection, string? Error) ConnectPlayer(System.Net.WebSockets.WebSocket socket, string? token, string? name)
+    public (Connection? Connection, string? Error) ConnectPlayer(System.Net.WebSockets.WebSocket socket, string? token, string? name, string? avatar)
     {
         lock (_lock)
         {
@@ -111,7 +112,7 @@ public sealed class Room
                 if (_game is not null) return (null, "La partita è già iniziata.");
                 var clean = CleanName(name);
                 if (clean is null) return (null, "Scrivi il tuo nome.");
-                seat = new Seat(Guid.NewGuid(), clean, NewToken(), local: false);
+                seat = new Seat(Guid.NewGuid(), clean, NewAvatar(avatar), NewToken(), local: false);
                 _seats.Add(seat);
             }
 
@@ -151,7 +152,7 @@ public sealed class Room
                     RequireHost(seat);
                     RequireLobby();
                     var name = CleanName(msg.Name) ?? throw new GameRuleException("Scrivi un nome.");
-                    _seats.Add(new Seat(Guid.NewGuid(), name, null, local: true));
+                    _seats.Add(new Seat(Guid.NewGuid(), name, NewAvatar(msg.Text), null, local: true));
                     break;
 
                 case "remove":
@@ -518,6 +519,7 @@ public sealed class Room
             // Solo il conduttore vede l'elenco delle frasi e quella scelta per il prossimo round
             phrases = viewer is { IsHost: true } ? _deck.Available.Select(p => new { category = p.Category, text = p.Text }) : null,
             nextPhrase = viewer is { IsHost: true } && _nextPhrase is { } np ? new { category = np.Category, text = np.Text } : null,
+            avatars = game is null ? AvatarList() : null,
             round = game?.RoundNumber,
             totalRounds = game?.TotalRounds,
             players = _seats.Select(s =>
@@ -527,6 +529,7 @@ public sealed class Room
                 {
                     id = s.Id,
                     name = s.Name,
+                    avatar = s.Avatar,
                     host = s.IsHost,
                     local = s.Local,
                     online = s.Local || s.Connections > 0,
@@ -627,6 +630,17 @@ public sealed class Room
         if (string.IsNullOrEmpty(trimmed)) return null;
         return trimmed.Length > MaxNameLength ? trimmed[..MaxNameLength] : trimmed;
     }
+
+    /// <summary>Gli animali della stanza, per la pagina d'ingresso.</summary>
+    public IReadOnlyList<AvatarChoice> AvatarChoices()
+    {
+        lock (_lock) return AvatarList();
+    }
+
+    private AvatarChoice[] AvatarList() =>
+        Avatars.All.Select(a => new AvatarChoice(a, _seats.All(s => s.Avatar != a))).ToArray();
+
+    private string NewAvatar(string? wanted) => Avatars.Assign(wanted, _seats.Select(s => s.Avatar), _random);
 
     private static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 }

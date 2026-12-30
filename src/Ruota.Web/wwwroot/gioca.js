@@ -30,10 +30,10 @@ let finalPick = []; // lettere selezionate per il round finale, non ancora confe
 
 // ---------- Collegamento ----------
 
-function connect(name) {
+function connect(name, avatar) {
   const token = localStorage.getItem(tokenKey) || "";
   const scheme = location.protocol === "https:" ? "wss" : "ws";
-  const query = new URLSearchParams({ c: code, t: token, name: name || "" });
+  const query = new URLSearchParams({ c: code, t: token, name: name || "", avatar: avatar || "" });
   socket = new WebSocket(`${scheme}://${location.host}/ws?${query}`);
 
   socket.onopen = () => { retryDelay = 1000; };
@@ -77,6 +77,38 @@ function showJoin(message) {
   for (const id of ["lobby", "game"]) $(id).hidden = true;
   $("join").hidden = false;
   if (message) toast(message);
+  loadAvatars();
+}
+
+let myAvatar = localStorage.getItem("ruota.avatar"); // l'ultimo usato, se è ancora libero
+let avatarTimer = null;
+
+/** Mostra gli animali e quali sono liberi; si aggiorna finché la pagina d'ingresso è aperta. */
+async function loadAvatars() {
+  clearTimeout(avatarTimer);
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/avatars`);
+    if (res.ok) renderAvatars(await res.json());
+  } catch { /* server non raggiungibile: si riprova */ }
+  if (!$("join").hidden) avatarTimer = setTimeout(loadAvatars, 3000);
+}
+
+function renderAvatars(choices) {
+  const free = choices.filter((c) => c.free).map((c) => c.emoji);
+  if (!free.includes(myAvatar)) myAvatar = free[Math.floor(Math.random() * free.length)] ?? null;
+  const focused = document.activeElement?.dataset?.avatar;
+  $("avatars").replaceChildren(...choices.map((c) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = c.emoji;
+    b.dataset.avatar = c.emoji;
+    b.disabled = !c.free;
+    b.classList.toggle("picked", c.emoji === myAvatar);
+    b.setAttribute("aria-pressed", c.emoji === myAvatar);
+    b.onclick = () => { myAvatar = c.emoji; renderAvatars(choices); };
+    return b;
+  }));
+  if (focused) $("avatars").querySelector(`[data-avatar="${focused}"]`)?.focus();
 }
 
 $("join-form").addEventListener("submit", (e) => {
@@ -84,8 +116,10 @@ $("join-form").addEventListener("submit", (e) => {
   const name = $("name").value.trim();
   if (!name) return;
   localStorage.setItem("ruota.name", name);
+  if (myAvatar) localStorage.setItem("ruota.avatar", myAvatar);
+  clearTimeout(avatarTimer);
   $("join").hidden = true;
-  connect(name);
+  connect(name, myAvatar);
 });
 
 // ---------- Stato ----------
@@ -107,7 +141,7 @@ function render(s) {
   $("me").innerHTML = !self ? ""
     : self.plays ? `<strong></strong><br>${euro(self.roundMoney)} · ${euro(self.total)}${self.jolly ? " · 🃏" : ""}`
     : `<strong></strong><br>conduttore`;
-  if (self) $("me").querySelector("strong").textContent = self.name;
+  if (self) $("me").querySelector("strong").textContent = `${self.avatar} ${self.name}`;
 
   const inLobby = s.phase === "Lobby";
   $("lobby").hidden = !inLobby;
@@ -199,11 +233,18 @@ function renderLobby(s) {
   $("rounds").value = String(s.rounds);
   $("final-round").checked = s.finalRound;
   $("nerd").checked = s.nerd;
+  if (host) {
+    const select = $("add-avatar");
+    const chosen = select.value;
+    const free = s.avatars.filter((a) => a.free).map((a) => a.emoji);
+    select.replaceChildren(new Option("🎲", ""), ...free.map((a) => new Option(a, a)));
+    select.value = free.includes(chosen) ? chosen : "";
+  }
 
   $("players").replaceChildren(...s.players.map((p, i) => {
     const li = document.createElement("li");
     const label = document.createElement("span");
-    label.textContent = p.name + (p.host ? " ★" : "") + (p.host && !p.plays ? " (non gioca)" : "") + (p.local ? " (dal conduttore)" : "") + (p.online ? "" : " · offline");
+    label.textContent = `${p.avatar} ${p.name}` + (p.host ? " ★" : "") + (p.host && !p.plays ? " (non gioca)" : "") + (p.local ? " (dal conduttore)" : "") + (p.online ? "" : " · offline");
     li.append(label);
 
     if (host) {
@@ -384,7 +425,8 @@ $("add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("add-name").value.trim();
   if (!name) return;
-  send({ t: "add", name });
+  send({ t: "add", name, text: $("add-avatar").value });
+  $("add-avatar").value = "";
   $("add-name").value = "";
 });
 $("rounds").onchange = () => send({ t: "rounds", rounds: Number($("rounds").value) });

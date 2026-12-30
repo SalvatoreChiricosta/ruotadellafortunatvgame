@@ -14,7 +14,7 @@ Un gioco da fare in famiglia o con gli amici: si gira la ruota, si chiamano le l
 - Attenzione a **Bancarotta** (perdi i soldi del round) e **Passa** (perdi il turno). Il **Jolly** ti salva, ma ce n'è solo uno per round.
 - Alla fine, chi ha guadagnato di più gioca il **round finale** contro il tempo.
 
-Le frasi sono più di 300, dai proverbi al cinema. Per gli appassionati si possono aggiungere quelle su anime e videogiochi.
+Le frasi sono più di 400, dai proverbi al cinema. Per gli appassionati si possono aggiungere quelle su anime e videogiochi.
 
 <br clear="right">
 
@@ -25,6 +25,6 @@ Serve un PC con Windows 10 o 11. Gli altri usano solo il browser, sulla stessa r
 1. Scarica **LaRuota.exe** dalla pagina [Releases](../../releases/latest).
 2. Aprilo con un doppio clic: lo schermo principale si apre da solo nel browser. Lascia aperta la finestra nera finché giocate.
 3. Con il telefono inquadra il QR. Da un altro PC apri l'indirizzo che vedi sullo schermo e scrivi il codice.
-4. Il primo che entra è il conduttore: sceglie le opzioni e avvia la partita.
+4. Scrivi il tuo nome e scegli il tuo animale. Il primo che entra è il conduttore: sceglie le opzioni e avvia la partita.
 
 Al primo avvio Windows può chiedere conferma: scegli **Ulteriori informazioni → Esegui comunque**, poi consenti l'accesso alle **reti private**.

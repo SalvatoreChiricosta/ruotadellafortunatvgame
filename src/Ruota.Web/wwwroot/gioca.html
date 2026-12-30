@@ -18,7 +18,11 @@
     <h2>Come ti chiami?</h2>
     <form id="join-form">
       <input id="name" maxlength="16" autocomplete="nickname" placeholder="Il tuo nome" required>
-      <button class="primary">Entra</button>
+      <fieldset class="avatars">
+        <legend>Scegli il tuo animale</legend>
+        <div id="avatars" class="avatar-grid"></div>
+      </fieldset>
+      <button class="primary big">Entra</button>
     </form>
     <p><a href="/">Cambia codice</a></p>
   </section>
@@ -29,6 +33,7 @@
     <ol id="players" class="players"></ol>
     <div id="host-lobby" hidden>
       <form id="add-form" class="row">
+        <select id="add-avatar" aria-label="Animale"></select>
         <input id="add-name" maxlength="16" placeholder="Aggiungi chi non ha il telefono">
         <button>+</button>
       </form>

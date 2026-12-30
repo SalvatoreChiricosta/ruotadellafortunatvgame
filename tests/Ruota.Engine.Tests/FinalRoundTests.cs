@@ -59,7 +59,7 @@ public class FinalRoundTests
     }
 
     [Fact]
-    public void Gioca_il_salvadanaio_piu_alto_con_RSTLNE_scoperte()
+    public void Gioca_il_salvadanaio_piu_alto_con_RST_scoperte()
     {
         var (game, _, b) = AfterLastRound(totalA: 1000, totalB: 3000);
 
@@ -67,8 +67,8 @@ public class FinalRoundTests
 
         Assert.Same(b, game.Current);
         Assert.Equal(GamePhase.FinalLetters, game.Phase);
-        Assert.Equal("ELNRST", string.Concat(game.CalledLetters.Order()));
-        Assert.Equal("_____ __R__ER_T_", game.Puzzle.Masked);
+        Assert.Equal("RST", string.Concat(game.CalledLetters.Order()));
+        Assert.Equal("_____ __R___R_T_", game.Puzzle.Masked);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class FinalRoundTests
         var result = game.ChooseFinalLetters(a.Id, "pgmà");
 
         Assert.Equal(6, result.LettersFound); // P, G, M e 3 A
-        Assert.Equal("P___A MARG_ER_TA", game.Puzzle.Masked);
+        Assert.Equal("P___A MARG__R_TA", game.Puzzle.Masked);
         Assert.Equal(GamePhase.FinalSolve, game.Phase);
     }
 
@@ -101,7 +101,7 @@ public class FinalRoundTests
     [InlineData("PGMZA")] // quattro consonanti
     [InlineData("PPGA")]  // consonante ripetuta
     [InlineData("PGRA")]  // R è già scoperta
-    [InlineData("PGME")]  // E è già scoperta
+    [InlineData("PGMT")]  // T è già scoperta, e manca la vocale
     public void Lettere_non_valide_rifiutate_senza_scoprire_niente(string letters)
     {
         var (game, a, _) = AfterLastRound();

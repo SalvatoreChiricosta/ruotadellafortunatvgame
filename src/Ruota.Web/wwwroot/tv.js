@@ -21,8 +21,7 @@ const WEDGE_COLORS = {
 };
 const RAINBOW = ["#e01e37", "#f3722c", "#f4c542", "#43aa4b", "#1d9bd1", "#3d4fd1", "#9b3fc4"];
 
-// Ogni giocatore ha un animale e un colore, secondo il posto
-const AVATARS = ["🦊", "🐼", "🐸", "🦁", "🐙", "🦄", "🐧", "🐯", "🐨", "🦖", "🐝", "🐳"];
+// Un colore per posto; l'animale lo sceglie il giocatore
 const PLAYER_COLORS = ["#f3722c", "#1d9bd1", "#5bbf3a", "#d63384", "#9b5de5", "#e0a100", "#16a596", "#e0444f"];
 
 let state = null;
@@ -109,7 +108,7 @@ function renderLobby(s) {
   const list = $("lobby-list");
   list.replaceChildren(...s.players.map((p) => {
     const li = document.createElement("li");
-    li.textContent = p.name + (p.host ? (p.plays ? " (conduttore)" : " (conduttore, non gioca)") : "") + (p.local ? " 📱 condiviso" : "");
+    li.textContent = `${p.avatar} ${p.name}` + (p.host ? (p.plays ? " (conduttore)" : " (conduttore, non gioca)") : "") + (p.local ? " 📱 condiviso" : "");
     return li;
   }));
   lastSeq = s.event?.seq ?? 0;
@@ -156,7 +155,7 @@ function buildScore(p, seat) {
   li.style.setProperty("--player", PLAYER_COLORS[seat % PLAYER_COLORS.length]);
   li.innerHTML = `
     <div class="turn-tag">Tocca a te!</div>
-    <div class="avatar">${AVATARS[seat % AVATARS.length]}</div>
+    <div class="avatar">${p.avatar}</div>
     <div class="info">
       <div class="name"></div>
       <div class="money"></div>
@@ -166,6 +165,7 @@ function buildScore(p, seat) {
   li.querySelector(".name").textContent = p.name;
   li.querySelector(".money").textContent = euro(p.roundMoney);
   li.money = p.roundMoney;
+  li.total = p.total;
   return li;
 }
 
@@ -185,20 +185,22 @@ function renderScores(s) {
     li.classList.toggle("offline", !p.online);
     li.classList.toggle("has-jolly", p.jolly);
     li.querySelector(".total span").textContent = euro(p.total);
-    if (p.roundMoney !== li.money) animateMoney(li, p.roundMoney);
+    const banked = p.total - li.total; // round vinto: i soldi passano nel salvadanaio, non si perdono
+    li.total = p.total;
+    if (p.roundMoney !== li.money || banked > 0) animateMoney(li, p.roundMoney, banked);
   });
 }
 
 /** Il montepremi sale o scende contando, con la differenza che vola via. */
-function animateMoney(li, to) {
+function animateMoney(li, to, banked) {
   const from = li.money;
   li.money = to;
   const el = li.querySelector(".money");
 
   li.querySelector(".delta")?.remove();
   const delta = document.createElement("div");
-  delta.className = `delta ${to > from ? "up" : "down"}`;
-  delta.textContent = `${to > from ? "+" : "−"}${euro(Math.abs(to - from))}`;
+  delta.className = `delta ${banked > 0 || to > from ? "up" : "down"}`;
+  delta.textContent = banked > 0 ? `+${euro(banked)} 🐷` : `${to > from ? "+" : "−"}${euro(Math.abs(to - from))}`;
   delta.onanimationend = () => delta.remove();
   li.append(delta);
 
@@ -221,7 +223,8 @@ function renderFinal(s) {
   $("wheel-wrap").hidden = final;
   if (!final) return;
 
-  $("final-name").textContent = s.players.find((p) => p.id === s.currentId)?.name ?? "";
+  const finalist = s.players.find((p) => p.id === s.currentId);
+  $("final-name").textContent = finalist ? `${finalist.avatar} ${finalist.name}` : "";
   $("final-prize").textContent = `Premio ${euro(s.finalPrize)}`;
 
   const el = $("countdown");
@@ -248,11 +251,11 @@ function renderFinal(s) {
 function renderOver(s) {
   $("round").textContent = "";
   const leaders = s.players.filter((p) => (s.leaders ?? []).includes(p.id));
-  $("winner").textContent = leaders.map((p) => p.name).join(" e ");
+  $("winner").textContent = leaders.map((p) => `${p.avatar} ${p.name}`).join(" e ");
   const ranking = s.players.filter((p) => p.plays).sort((a, b) => b.total - a.total);
   $("final").replaceChildren(...ranking.map((p) => {
     const li = document.createElement("li");
-    li.textContent = `${p.name}: ${euro(p.total)}`;
+    li.textContent = `${p.avatar} ${p.name}: ${euro(p.total)}`;
     return li;
   }));
 }
@@ -268,6 +271,26 @@ function updateWheel(wedges) {
   buildWheel(wedges);
   // Lo spicchio sostituito (il Jolly appena vinto o tornato in palio) si fa notare
   if (before) labels.forEach((l, i) => { if (l !== before[i]) $("wheel").querySelectorAll(".slice")[i].classList.add("swapped"); });
+}
+
+/**
+ * Il carattere più grande con cui le scritte restano dentro lo spicchio. Partono dal bordo e vanno verso il centro,
+ * dove lo spicchio si stringe: conta la larghezza alla fine della scritta. Misurato sul carattere davvero in uso.
+ */
+const LABEL_START = 93; // distanza dal centro a cui inizia la scritta
+const LABEL_MARGIN = 2.2; // spazio libero sopra e sotto
+
+function fitLabels(labels, half) {
+  const ctx = document.createElement("canvas").getContext("2d");
+  ctx.font = `700 100px ${getComputedStyle(document.body).fontFamily}`;
+  let size = Infinity, cap = 0;
+  for (const label of labels) {
+    const m = ctx.measureText(label);
+    const height = m.actualBoundingBoxAscent / 100, width = m.width / 100;
+    size = Math.min(size, (2 * LABEL_START * Math.tan(half) - 2 * LABEL_MARGIN) / (height + 2 * width * Math.tan(half)));
+    cap = Math.max(cap, height);
+  }
+  return { size, cap };
 }
 
 function buildWheel(wedges) {
@@ -287,14 +310,22 @@ function buildWheel(wedges) {
   </defs>
   <circle r="104" fill="none" stroke="#b8860b" stroke-width="9"/>`];
 
+  const labelOf = (w) => w.kind === "Money" ? w.label.replace(" €", "") : w.label;
+  // Gli importi con le stesse cifre hanno la stessa grandezza
+  const groupOf = (w) => w.kind === "Money" ? labelOf(w).length : w.kind;
+  const fits = new Map();
+  for (const group of new Set(wedges.map(groupOf))) {
+    fits.set(group, fitLabels(wedges.filter((w) => groupOf(w) === group).map(labelOf), half));
+  }
+
   wedges.forEach((w, i) => {
     const fill = w.kind === "Bankrupt" ? "#111" : w.kind === "Pass" ? "#f2f2f2" : w.kind === "Jolly" ? "#f4c542" : WEDGE_COLORS[w.value] ?? "#457b9d";
-    const label = w.kind === "Money" ? w.label.replace(" €", "") : w.label;
-    const size = w.kind === "Money" ? (label.length > 3 ? 16 : 19) : label.length > 6 ? 9.5 : 15;
+    const label = labelOf(w);
+    const { size, cap } = fits.get(groupOf(w));
     // La scritta parte dal bordo, dove lo spicchio è più largo, e va verso il centro
     parts.push(`<g class="slice ${w.kind.toLowerCase()}" transform="rotate(${(i + 0.5) * slice})">
       <path d="${path}" fill="${fill}" stroke="#0c1530" stroke-width="0.8"/>
-      <text transform="translate(0 -95) rotate(90)" dominant-baseline="central" font-size="${size}">${label}</text>
+      <text transform="translate(0 ${-LABEL_START}) rotate(90)" y="${(size * cap / 2).toFixed(2)}" font-size="${size.toFixed(2)}">${label}</text>
     </g>`);
   });
 

@@ -16,7 +16,7 @@ html, body {
   height: 100%;
   background: radial-gradient(circle at 50% 30%, #1b2b5e, var(--bg) 70%);
   color: var(--ink);
-  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   overflow: hidden;
 }
 
@@ -107,7 +107,7 @@ h1 {
   align-items: center;
   justify-content: center;
   font-size: 5.2vh;
-  font-weight: 800;
+  font-weight: 700;
   color: #111;
 }
 
@@ -133,7 +133,7 @@ h1 {
 /* Ruota: il puntatore è in alto, la ruota gira sotto. Durata legata a SpinTime in Room.cs, durata e curva a wheelTicks in suoni.js */
 .wheel-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
 .wheel { width: min(42vw, 62vh); height: min(42vw, 62vh); transition: transform 5s cubic-bezier(0.12, 0.75, 0.18, 1); }
-.wheel text { font-weight: 900; fill: #fff; stroke: rgba(0, 0, 0, 0.65); stroke-width: 2.4px; paint-order: stroke; stroke-linejoin: round; }
+.wheel text { font-weight: 700; fill: #fff; stroke: rgba(0, 0, 0, 0.65); stroke-width: 1.4px; paint-order: stroke; stroke-linejoin: round; }
 .wheel .pass text, .wheel .jolly text { fill: #111; stroke: none; }
 .wheel .bankrupt text { fill: #ff5964; stroke: none; }
 .wheel .hub { fill: var(--gold); stroke: none; }
@@ -150,14 +150,14 @@ h1 {
   z-index: 1;
   filter: drop-shadow(0 0 0.6vh #000);
 }
-.wedge-label { margin-top: 1vh; font-size: 4vh; font-weight: 800; color: var(--gold); min-height: 5vh; }
+.wedge-label { margin-top: 1vh; font-size: 4vh; font-weight: 700; color: var(--gold); min-height: 5vh; }
 
 /* Round finale: al posto della ruota c'è il conto alla rovescia */
 .final-panel { text-align: center; }
 .final-title { font-size: 4vh; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
-.final-name { font-size: 6vh; font-weight: 800; margin: 1vh 0; }
-.final-prize { font-size: 4vh; font-weight: 800; color: var(--gold); }
-.countdown { font-size: 24vh; line-height: 1.1; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; min-height: 27vh; }
+.final-name { font-size: 6vh; font-weight: 700; margin: 1vh 0; }
+.final-prize { font-size: 4vh; font-weight: 700; color: var(--gold); }
+.countdown { font-size: 24vh; line-height: 1.1; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; min-height: 27vh; }
 .countdown.hurry { color: #ff5964; }
 
 /* Punteggi: un riquadro per giocatore, con il suo colore (--player) */
@@ -204,8 +204,8 @@ h1 {
 @keyframes bounce { from { transform: translateY(0.4vh) rotate(-5deg); } to { transform: translateY(-0.8vh) rotate(5deg); } }
 
 .info { min-width: 0; flex: 1; }
-.scores .name { font-size: 2.8vh; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scores .money { font-size: 4.2vh; line-height: 1.1; color: var(--gold); font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scores .name { font-size: 2.8vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scores .money { font-size: 4.2vh; line-height: 1.1; color: var(--gold); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .scores .total { font-size: 2.2vh; color: #cfd6f2; white-space: nowrap; }
 
 .turn-tag {
@@ -219,7 +219,7 @@ h1 {
   background: var(--gold);
   color: #111;
   font-size: 2.1vh;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
 }
 .scores li.current .turn-tag { display: block; }
@@ -236,7 +236,7 @@ h1 {
   color: #111;
   transform: rotate(7deg);
 }
-.jolly-card small { display: block; margin-top: 0.3vh; font-size: 1.4vh; font-weight: 900; }
+.jolly-card small { display: block; margin-top: 0.3vh; font-size: 1.4vh; font-weight: 700; }
 .scores li.has-jolly .jolly-card { display: block; animation: deal 0.6s cubic-bezier(0.3, 1.6, 0.6, 1); }
 @keyframes deal { from { transform: translateY(-12vh) rotate(-200deg) scale(2); opacity: 0; } }
 
@@ -245,7 +245,7 @@ h1 {
   right: 1vw;
   top: -3.5vh;
   font-size: 4vh;
-  font-weight: 900;
+  font-weight: 700;
   text-shadow: 0 0 0.8vh #000, 0 0 0.4vh #000;
   pointer-events: none;
   animation: fly 1.8s ease-out forwards;
@@ -272,7 +272,7 @@ h1 {
 /* Fine partita */
 .over { text-align: center; padding-top: 8vh; }
 .over h2 { font-size: 4vh; color: var(--muted); margin: 0; }
-.winner { font-size: 10vh; font-weight: 900; color: var(--gold); margin: 2vh 0; }
+.winner { font-size: 10vh; font-weight: 700; color: var(--gold); margin: 2vh 0; }
 .final { list-style: none; padding: 0; font-size: 3.5vh; line-height: 1.7; }
 
 .offline {

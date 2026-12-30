@@ -62,7 +62,7 @@ public sealed record PlayResult(
 public sealed class Game
 {
     /// <summary>Lettere già scoperte all'inizio del round finale.</summary>
-    public const string FinalGivenLetters = "RSTLNE";
+    public const string FinalGivenLetters = "RST";
     public const int FinalConsonants = 3;
     public const int FinalVowels = 1;
 
@@ -271,7 +271,7 @@ public sealed class Game
 
     /// <summary>
     /// Avvia il round finale: gioca il salvadanaio più alto (a parità si estrae a sorte),
-    /// con R S T L N E già scoperte.
+    /// con R S T già scoperte.
     /// </summary>
     public void StartFinal(string? category = null, Puzzle? puzzle = null)
     {
