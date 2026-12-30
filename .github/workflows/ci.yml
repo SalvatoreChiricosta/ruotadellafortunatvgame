@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test del motore
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Ruota.Engine.Tests
+
+  container:
+    name: Container dietro proxy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose config -q
+      - run: docker compose -f compose.yaml -f compose.proxy.yaml up -d --build --wait --wait-timeout 60
+      - name: Il QR usa https e il nome pubblico
+        run: |
+          curl -sf -X POST -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-Host: ruota.example.org' http://127.0.0.1:8090/api/rooms | tee risposta.json
+          grep -q '"joinUrl":"https://ruota.example.org/gioca?c=' risposta.json
+      - if: failure()
+        run: docker compose logs
+
+  mac:
+    name: Eseguibile ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, rid: osx-arm64 }
+          - { runner: macos-15-intel, rid: osx-x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/Ruota.Web -p:PublishProfile=Eseguibile -p:RuntimeIdentifier=${{ matrix.rid }}
+      - name: Parte da solo in una cartella vuota
+        run: |
+          mkdir prova && cp src/Ruota.Web/bin/eseguibile/Ruota.Web prova/LaRuota && cd prova
+          codesign -dv LaRuota || true
+          ./LaRuota --Ruota:OpenBrowser=false > ../log.txt 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8090/health && break; sleep 0.5; done
+          curl -sf -X POST http://127.0.0.1:8090/api/rooms
+          for p in "" gioca tv.js gioca.js suoni.js; do curl -sf -o /dev/null -w "/$p %{http_code}\n" "http://127.0.0.1:8090/$p"; done
+          cat ../log.txt
+          grep -q 'Caricate [0-9]* frasi' ../log.txt
+      - if: failure()
+        run: cat log.txt
