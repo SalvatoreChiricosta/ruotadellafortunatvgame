@@ -18,7 +18,11 @@
     <h2>Come ti chiami?</h2>
     <form id="join-form">
       <input id="name" maxlength="16" autocomplete="nickname" placeholder="Il tuo nome" required>
-      <button class="primary">Entra</button>
+      <fieldset class="avatars">
+        <legend>Scegli il tuo animale</legend>
+        <div id="avatars" class="avatar-grid"></div>
+      </fieldset>
+      <button class="primary big">Entra</button>
     </form>
     <p><a href="/">Cambia codice</a></p>
   </section>
@@ -29,6 +33,7 @@
     <ol id="players" class="players"></ol>
     <div id="host-lobby" hidden>
       <form id="add-form" class="row">
+        <select id="add-avatar" aria-label="Animale"></select>
         <input id="add-name" maxlength="16" placeholder="Aggiungi chi non ha il telefono">
         <button>+</button>
       </form>
@@ -42,6 +47,7 @@
       </label>
       <label class="row check"><input type="checkbox" id="host-plays"> Gioco anche io (togli la spunta se scegli tu le frasi)</label>
       <label class="row check"><input type="checkbox" id="final-round"> Round finale contro il tempo per chi è in testa</label>
+      <label class="row check"><input type="checkbox" id="triplete-option"> Triplete: tre frasi a chi si prenota per primo</label>
       <label class="row check"><input type="checkbox" id="nerd"> Frasi nerd: anime e videogiochi</label>
       <h3>Primo round</h3>
       <div class="next-round"></div>
@@ -54,6 +60,11 @@
   <section id="game" class="panel" hidden>
     <div id="turn" class="turn"></div>
     <div id="board" class="mini-board"></div>
+    <ul id="log" class="log" aria-label="Ultime mosse" hidden></ul>
+
+    <!-- Triplete: prenotazione (il conduttore ha un pulsante anche per chi non ha il telefono) -->
+    <div id="booking" class="booking" hidden></div>
+    <p id="answer-time" class="answer-time" hidden></p>
 
     <div id="actions" hidden>
       <!-- Scelta dell'azione -->
@@ -69,6 +80,7 @@
         <input id="solution" autocomplete="off" placeholder="Scrivi la frase">
         <button class="primary">Conferma</button>
         <button type="button" id="cancel-solve">Annulla</button>
+        <p class="hint">🎤 Più comodo a voce? Tocca il microfono sulla tastiera del telefono e detta la frase.</p>
       </form>
       <!-- Round finale: 3 consonanti e 1 vocale -->
       <div id="final-letters" hidden>
@@ -90,8 +102,12 @@
       <h3 id="next-title">Prossimo round</h3>
       <div id="next-choice" class="next-round"></div>
       <button id="next" class="primary big">Prossimo round</button>
+      <button id="start-triplete" class="primary big">Vai al Triplete</button>
       <button id="start-final" class="primary big">Vai al round finale</button>
       <button id="end">Chiudi la partita</button>
+    </div>
+    <div id="host-manche" class="host-round" hidden>
+      <button id="next-manche" class="primary big">Prossima frase</button>
     </div>
     <div id="host-final" class="host-round" hidden>
       <button id="end-final" class="primary big"></button>

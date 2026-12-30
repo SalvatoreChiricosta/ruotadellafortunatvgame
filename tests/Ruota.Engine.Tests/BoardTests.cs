@@ -151,4 +151,19 @@ public class BoardTests
         Assert.Throws<ArgumentException>(() => deck.Next("Sport"));
         Assert.Equal(new[] { "Cucina", "Cinema", "Storia" }, deck.Categories);
     }
+
+    [Theory]
+    [InlineData("Biancaneve e i sette nani", "biancaneve e i 7 nani")]
+    [InlineData("La carica dei centouno", "la carica dei 101")]
+    [InlineData("Ventimila leghe sotto i mari", "20.000 leghe sotto i mari")]
+    [InlineData("Il giro del mondo in ottanta giorni", "il giro del mondo in 80 giorni.")]
+    [InlineData("La spedizione dei mille", "la spedizione dei 1000")]
+    [InlineData("Ventotto candeline", "28 candeline")]
+    public void La_dettatura_scrive_i_numeri_in_cifre_e_la_risposta_vale_lo_stesso(string phrase, string answer)
+    {
+        var puzzle = Puzzle.Create("Test", phrase);
+
+        Assert.True(puzzle.IsSolution(answer));
+        Assert.False(puzzle.IsSolution(answer + " 5"));
+    }
 }

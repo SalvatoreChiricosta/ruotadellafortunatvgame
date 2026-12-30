@@ -5,7 +5,7 @@ using Ruota.Engine;
 namespace Ruota.Web.Rooms;
 
 /// <summary>
-/// WebSocket di una stanza: /ws?c=CODICE&amp;role=tv oppure /ws?c=CODICE&amp;t=TOKEN&amp;name=NOME.
+/// WebSocket di una stanza: /ws?c=CODICE&amp;role=tv oppure /ws?c=CODICE&amp;t=TOKEN&amp;name=NOME&amp;avatar=ANIMALE.
 /// Server → client: {"t":"state",…} dopo ogni modifica, {"t":"error","message":…} solo a chi ha sbagliato.
 /// Client → server: {"t":"spin"}, {"t":"consonant","l":"R"}, … (vedi ClientMessage).
 /// </summary>
@@ -41,7 +41,7 @@ public sealed class RoomSocketHandler(RoomManager rooms, ILogger<RoomSocketHandl
         else
         {
             var token = query["t"].ToString();
-            var (joined, error) = room.ConnectPlayer(socket, string.IsNullOrEmpty(token) ? null : token, query["name"]);
+            var (joined, error) = room.ConnectPlayer(socket, string.IsNullOrEmpty(token) ? null : token, query["name"], query["avatar"]);
             if (joined is null)
             {
                 await SendAsync(socket, new { t = "error", message = error, fatal = true });

@@ -66,6 +66,13 @@ app.MapPost("/api/rooms", (RoomManager rooms, HttpContext ctx) =>
     return Results.Ok(new { code = room.Code, joinUrl });
 });
 
+// Animali della stanza: la pagina d'ingresso mostra quali sono ancora liberi
+app.MapGet("/api/rooms/{code}/avatars", (string code, RoomManager rooms, HttpContext ctx) =>
+{
+    ctx.Response.Headers.CacheControl = "no-store";
+    return rooms.Get(code) is { } room ? Results.Ok(room.AvatarChoices()) : Results.NotFound();
+});
+
 // QR code del link d'ingresso, in SVG
 app.MapGet("/api/rooms/{code}/qr.svg", (string code, RoomManager rooms, HttpContext ctx) =>
 {
