@@ -124,7 +124,7 @@ public class GameTests
         var result = game.CallConsonant(a.Id, 'z');
 
         Assert.True(result.JollyWon);
-        Assert.Equal(1, a.JollyTokens);
+        Assert.True(a.HasJolly);
         Assert.Equal(0, a.RoundMoney);
         Assert.Same(a, game.Current);
     }
@@ -137,15 +137,80 @@ public class GameTests
         game.Spin(a.Id);
         game.CallConsonant(a.Id, 'b');
 
-        Assert.Equal(0, a.JollyTokens);
+        Assert.False(a.HasJolly);
         Assert.Same(b, game.Current);
+    }
+
+    [Fact]
+    public void Il_jolly_vinto_diventa_uno_spicchio_in_denaro_per_tutti_fino_a_fine_round()
+    {
+        var (game, a, b) = NewGame([Jolly, Jolly, Jolly]);
+        Assert.Equal(WedgeKind.Jolly, game.Wheel.Wedges[Jolly].Kind);
+        game.Spin(a.Id);
+        game.CallConsonant(a.Id, 'z');
+
+        Assert.Equal(new Wedge(WedgeKind.Money, Wheel.JollyReplacement), game.Wheel.Wedges[Jolly]);
+        Assert.Equal(TestWheel.Wedges.Count, game.Wheel.Wedges.Count);
+
+        game.Spin(a.Id);
+        var result = game.CallConsonant(a.Id, 'p');
+        Assert.False(result.JollyWon);
+        Assert.Equal(Wheel.JollyReplacement, a.RoundMoney);
+
+        game.SkipTurn();
+        Assert.Same(b, game.Current);
+        Assert.DoesNotContain(game.Wheel.Wedges, w => w.Kind == WedgeKind.Jolly);
+        game.Spin(b.Id);
+        game.CallConsonant(b.Id, 'm');
+        Assert.False(b.HasJolly);
+    }
+
+    [Fact]
+    public void Usare_il_jolly_non_lo_rimette_sulla_ruota_nello_stesso_round()
+    {
+        var (game, a, _) = NewGame([Jolly, Pass]);
+        game.Spin(a.Id);
+        game.CallConsonant(a.Id, 'z');
+        game.Spin(a.Id);
+        game.DecideJolly(a.Id, true);
+
+        Assert.False(a.HasJolly);
+        Assert.DoesNotContain(game.Wheel.Wedges, w => w.Kind == WedgeKind.Jolly);
+    }
+
+    [Fact]
+    public void Nel_round_successivo_il_jolly_torna_ma_non_per_chi_ne_ha_gia_uno()
+    {
+        var (game, a, b) = NewGame([Jolly]);
+        game.Spin(a.Id);
+        game.CallConsonant(a.Id, 'z');
+        game.Solve(a.Id, "PIZZA MARGHERITA");
+        game.StartNextRound();
+
+        Assert.Same(b, game.Current);
+        Assert.Equal(WedgeKind.Jolly, game.Wheel.Wedges[Jolly].Kind);
+        game.SkipTurn();
+        Assert.Same(a, game.Current);
+        Assert.True(a.HasJolly);
+        Assert.DoesNotContain(game.Wheel.Wedges, w => w.Kind == WedgeKind.Jolly);
+    }
+
+    [Fact]
+    public void Un_jolly_non_vinto_resta_sulla_ruota()
+    {
+        var (game, a, b) = NewGame([Jolly]);
+        game.Spin(a.Id);
+        game.CallConsonant(a.Id, 'b'); // non c'è
+
+        Assert.Same(b, game.Current);
+        Assert.Equal(WedgeKind.Jolly, game.Wheel.Wedges[Jolly].Kind);
     }
 
     [Fact]
     public void Con_il_jolly_il_giocatore_sceglie_e_salva_turno_e_soldi_dalla_bancarotta()
     {
         var (game, a, _) = NewGame([M1000, Bankrupt]);
-        a.JollyTokens = 1;
+        a.HasJolly = true;
 
         game.Spin(a.Id);
         game.CallConsonant(a.Id, 'r'); // 2 R = 2000 €
@@ -158,7 +223,7 @@ public class GameTests
         game.DecideJolly(a.Id, useJolly: true);
 
         Assert.Equal(2000, a.RoundMoney);
-        Assert.Equal(0, a.JollyTokens);
+        Assert.False(a.HasJolly);
         Assert.Same(a, game.Current);
         Assert.Equal(GamePhase.ChooseAction, game.Phase);
     }
@@ -167,7 +232,7 @@ public class GameTests
     public void Rifiutando_il_jolly_la_perdita_si_applica_e_il_gettone_resta()
     {
         var (game, a, b) = NewGame([M1000, Bankrupt]);
-        a.JollyTokens = 1;
+        a.HasJolly = true;
 
         game.Spin(a.Id);
         game.CallConsonant(a.Id, 'r');
@@ -175,7 +240,7 @@ public class GameTests
         game.DecideJolly(a.Id, useJolly: false);
 
         Assert.Equal(0, a.RoundMoney);
-        Assert.Equal(1, a.JollyTokens);
+        Assert.True(a.HasJolly);
         Assert.Same(b, game.Current);
     }
 
@@ -183,16 +248,18 @@ public class GameTests
     public void Il_jolly_salva_anche_il_passa_e_la_soluzione_sbagliata()
     {
         var (game, a, _) = NewGame([Pass]);
-        a.JollyTokens = 2;
+        a.HasJolly = true;
 
         game.Spin(a.Id);
         game.DecideJolly(a.Id, true);
+        Assert.False(a.HasJolly);
+        a.HasJolly = true;
         game.Solve(a.Id, "PIZZA NAPOLETANA");
         Assert.Equal(GamePhase.JollyDecision, game.Phase);
         game.DecideJolly(a.Id, true);
 
         Assert.Same(a, game.Current);
-        Assert.Equal(0, a.JollyTokens);
+        Assert.False(a.HasJolly);
     }
 
     [Fact]
@@ -296,7 +363,7 @@ public class GameTests
     public void Saltare_il_turno_mantiene_soldi_e_jolly()
     {
         var (game, a, b) = NewGame([M300, M300]);
-        a.JollyTokens = 1;
+        a.HasJolly = true;
         game.Spin(a.Id);
         game.CallConsonant(a.Id, 'p');
         game.Spin(a.Id);
@@ -306,14 +373,14 @@ public class GameTests
         Assert.Same(b, game.Current);
         Assert.Equal(GamePhase.ChooseAction, game.Phase);
         Assert.Equal(300, a.RoundMoney);
-        Assert.Equal(1, a.JollyTokens);
+        Assert.True(a.HasJolly);
     }
 
     [Fact]
     public void Saltare_il_turno_durante_la_scelta_del_jolly_applica_la_bancarotta()
     {
         var (game, a, b) = NewGame([M300, Bankrupt]);
-        a.JollyTokens = 1;
+        a.HasJolly = true;
         game.Spin(a.Id);
         game.CallConsonant(a.Id, 'p');
         game.Spin(a.Id);
@@ -322,7 +389,7 @@ public class GameTests
 
         Assert.Same(b, game.Current);
         Assert.Equal(0, a.RoundMoney);
-        Assert.Equal(1, a.JollyTokens);
+        Assert.True(a.HasJolly);
         Assert.Equal(TurnLoss.None, game.PendingLoss);
     }
 

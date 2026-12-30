@@ -10,15 +10,20 @@ public enum WedgeKind
     Jolly,
 }
 
-/// <summary>Uno spicchio della ruota. Value conta solo per gli spicchi in euro.</summary>
-public sealed record Wedge(WedgeKind Kind, int Value = 0)
+public static class Money
 {
     // Formato italiano esplicito (5.000): non dipende dalla lingua del server
     private static readonly NumberFormatInfo Euro = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
 
+    public static string Format(int value) => $"{value.ToString("N0", Euro)} €";
+}
+
+/// <summary>Uno spicchio della ruota. Value conta solo per gli spicchi in euro.</summary>
+public sealed record Wedge(WedgeKind Kind, int Value = 0)
+{
     public string Label => Kind switch
     {
-        WedgeKind.Money => $"{Value.ToString("N0", Euro)} €",
+        WedgeKind.Money => Money.Format(Value),
         WedgeKind.Bankrupt => "BANCAROTTA",
         WedgeKind.Pass => "PASSA",
         WedgeKind.Jolly => "JOLLY",
@@ -36,6 +41,12 @@ public sealed class Wheel
     }
 
     public IReadOnlyList<Wedge> Wedges { get; }
+
+    /// <summary>Valore dello spicchio che prende il posto del Jolly quando non è più in palio.</summary>
+    public const int JollyReplacement = 500;
+
+    /// <summary>La stessa ruota con uno spicchio in euro al posto del Jolly: le posizioni non cambiano.</summary>
+    public Wheel WithoutJolly() => new(Wedges.Select(w => w.Kind == WedgeKind.Jolly ? M(JollyReplacement) : w));
 
     private static Wedge M(int value) => new(WedgeKind.Money, value);
 

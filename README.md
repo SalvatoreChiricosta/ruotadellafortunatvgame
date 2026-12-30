@@ -11,7 +11,7 @@ Un gioco da fare in famiglia o con gli amici: si gira la ruota, si chiamano le l
 - Al tuo turno **giri la ruota** e scegli una consonante: se c'è, guadagni i soldi dello spicchio per ogni volta che compare e continui.
 - Con 500 € puoi **comprare una vocale**.
 - Se hai capito la frase, **risolvi**: i soldi del round sono tuoi.
-- Attenzione a **Bancarotta** (perdi i soldi del round) e **Passa** (perdi il turno). Il **Jolly** ti salva.
+- Attenzione a **Bancarotta** (perdi i soldi del round) e **Passa** (perdi il turno). Il **Jolly** ti salva, ma ce n'è solo uno per round.
 - Alla fine, chi ha guadagnato di più gioca il **round finale** contro il tempo.
 
 Le frasi sono più di 300, dai proverbi al cinema. Per gli appassionati si possono aggiungere quelle su anime e videogiochi.

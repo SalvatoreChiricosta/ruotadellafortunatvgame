@@ -3,7 +3,7 @@
 // Controller sul telefono: ingresso, lobby (conduttore) e azioni del turno.
 
 const $ = (id) => document.getElementById(id);
-const euro = (n) => `${(n ?? 0).toLocaleString("it-IT")} €`;
+const euro = (n) => `${(n ?? 0).toLocaleString("it-IT", { useGrouping: "always" })} €`;
 
 const CONSONANTS = "BCDFGHJKLMNPQRSTVWXYZ";
 const VOWELS = "AEIOU";
@@ -105,7 +105,7 @@ function render(s) {
 
   const self = me();
   $("me").innerHTML = !self ? ""
-    : self.plays ? `<strong></strong><br>${euro(self.roundMoney)} · ${euro(self.total)}${self.jolly ? " · 🃏" + self.jolly : ""}`
+    : self.plays ? `<strong></strong><br>${euro(self.roundMoney)} · ${euro(self.total)}${self.jolly ? " · 🃏" : ""}`
     : `<strong></strong><br>conduttore`;
   if (self) $("me").querySelector("strong").textContent = self.name;
 
@@ -248,6 +248,7 @@ function renderGame(s) {
     rows[line.row] = row.slice(0, line.col) + line.text + row.slice(line.col + line.text.length);
   }
   $("board").textContent = rows.filter((r) => r.trim()).join("\n");
+  renderLog(s.log ?? []);
 
   const acting = myTurn() && ["ChooseAction", "CallConsonant", "JollyDecision", "FinalLetters", "FinalSolve"].includes(s.phase);
   $("actions").hidden = !acting;
@@ -288,8 +289,21 @@ function renderGame(s) {
   if (s.phase === "CallConsonant") renderKeys("consonants", CONSONANTS, "consonant", false);
   if (panel === "vowels") renderKeys("vowels", VOWELS, "vowel", true);
   if (s.phase === "JollyDecision") {
-    $("jolly-text").textContent = `Attenzione: ${LOSS_TEXT[s.pendingLoss] ?? "stai per perdere il turno"}. Vuoi usare il Jolly (🃏 ${player.jolly})?`;
+    $("jolly-text").textContent = `Attenzione: ${LOSS_TEXT[s.pendingLoss] ?? "stai per perdere il turno"}. Vuoi usare il Jolly 🃏?`;
   }
+}
+
+// Ultime mosse, dalla più recente
+function renderLog(log) {
+  $("log").hidden = log.length === 0;
+  $("log").replaceChildren(...log.map((m) => {
+    const li = document.createElement("li");
+    li.className = m.good === true ? "good" : m.good === false ? "bad" : "";
+    const name = document.createElement("strong");
+    name.textContent = `${m.player}:`;
+    li.append(name, ` ${m.text}`);
+    return li;
+  }));
 }
 
 function renderKeys(containerId, letters, action, withBack) {

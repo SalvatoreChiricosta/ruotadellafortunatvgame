@@ -71,6 +71,13 @@ form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
   overflow-x: auto;
 }
 
+/* Ultime mosse: la più recente in evidenza, le altre più piccole */
+.log { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.25rem; font-size: 0.85rem; color: #9aa5c8; }
+.log li { border-left: 4px solid #34437a; padding: 0.15rem 0.6rem; }
+.log li:first-child { font-size: 1rem; color: #f2f4ff; background: #111c3d; border-radius: 0 10px 10px 0; padding: 0.5rem 0.6rem; }
+.log .good { border-color: #43aa8b; }
+.log .bad { border-color: #e63946; }
+
 .choose { display: grid; gap: 0.7rem; }
 
 .spin {

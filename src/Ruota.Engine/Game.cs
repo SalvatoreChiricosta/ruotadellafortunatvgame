@@ -71,7 +71,9 @@ public sealed class Game
     private readonly IRandomSource _random;
     private readonly HashSet<char> _called = [];
     private readonly List<PlayerState> _players;
+    private readonly Wheel _wheelWithoutJolly;
     private Puzzle _puzzle;
+    private bool _jollyTaken; // il Jolly di questo round è già stato vinto
 
     public Game(IEnumerable<PlayerState> players, GameOptions options, IPuzzleSource puzzles, IRandomSource random, string? firstCategory = null, Puzzle? firstPuzzle = null)
     {
@@ -80,6 +82,7 @@ public sealed class Game
         if (options.Rounds is < 1) throw new ArgumentException("I round devono essere almeno 1.", nameof(options));
 
         _options = options;
+        _wheelWithoutJolly = options.Wheel.WithoutJolly();
         _puzzles = puzzles;
         _random = random;
         RoundNumber = 1;
@@ -98,6 +101,12 @@ public sealed class Game
     public IReadOnlyCollection<char> CalledLetters => _called;
 
     public int FinalPrize => _options.FinalPrize;
+
+    /// <summary>
+    /// La ruota per chi è di turno. C'è un solo Jolly per round: una volta vinto, il suo spicchio vale soldi.
+    /// Vale soldi anche per chi ha ancora un Jolly da un round precedente: non se ne può avere più di uno.
+    /// </summary>
+    public Wheel Wheel => _jollyTaken || Current.HasJolly ? _wheelWithoutJolly : _options.Wheel;
 
     /// <summary>I round normali sono finiti (o sono infiniti) e il conduttore può avviare il round finale.</summary>
     public bool CanStartFinal => _options.FinalRound && Phase == GamePhase.RoundOver
@@ -122,9 +131,9 @@ public sealed class Game
         if (!_puzzle.HasHiddenConsonants)
             throw new GameRuleException("Le consonanti sono finite: compra una vocale o dai la soluzione.");
 
-        var index = _random.Next(_options.Wheel.Wedges.Count);
+        var index = _random.Next(Wheel.Wedges.Count);
         LastWedgeIndex = index;
-        LastWedge = _options.Wheel.Wedges[index];
+        LastWedge = Wheel.Wedges[index];
 
         switch (LastWedge.Kind)
         {
@@ -158,8 +167,9 @@ public sealed class Game
         var wedge = LastWedge!;
         if (wedge.Kind == WedgeKind.Jolly)
         {
-            // Lo spicchio Jolly non vale soldi: il premio è il gettone
-            Current.JollyTokens++;
+            // Lo spicchio Jolly non vale soldi: il premio è il gettone, unico nel round
+            Current.HasJolly = true;
+            _jollyTaken = true;
             return new PlayResult(TurnLoss.None, found, JollyWon: true);
         }
 
@@ -214,7 +224,7 @@ public sealed class Game
 
         if (useJolly)
         {
-            Current.JollyTokens--;
+            Current.HasJolly = false;
             Phase = GamePhase.ChooseAction;
             return new PlayResult(TurnLoss.None);
         }
@@ -247,6 +257,7 @@ public sealed class Game
         if (RoundsFinished) throw new GameRuleException("I round sono finiti.");
 
         RoundNumber++;
+        _jollyTaken = false;
         _puzzle = puzzle ?? _puzzles.Next(category);
         _called.Clear();
         LastWedge = null;
@@ -347,7 +358,7 @@ public sealed class Game
 
     private PlayResult LoseTurn(TurnLoss loss)
     {
-        if (Current.JollyTokens > 0)
+        if (Current.HasJolly)
         {
             // Decide il giocatore: niente è ancora perso
             PendingLoss = loss;

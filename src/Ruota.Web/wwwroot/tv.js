@@ -3,7 +3,7 @@
 // Schermata TV: crea la stanza, mostra QR e giocatori, poi tabellone, ruota e punteggi.
 
 const $ = (id) => document.getElementById(id);
-const euro = (n) => `${(n ?? 0).toLocaleString("it-IT")} €`;
+const euro = (n) => `${(n ?? 0).toLocaleString("it-IT", { useGrouping: "always" })} €`;
 
 const LOSS_TEXT = {
   WrongConsonant: "Lettera non presente",
@@ -14,11 +14,20 @@ const LOSS_TEXT = {
   Bankrupt: "Bancarotta!",
 };
 
-const WEDGE_COLORS = ["#e63946", "#f4a261", "#2a9d8f", "#457b9d", "#8e44ad", "#e9c46a", "#43aa8b", "#f3722c"];
+// Un colore per ogni valore: lo stesso importo si riconosce ovunque sia. 2.000 è arcobaleno per non confondersi con 200
+const WEDGE_COLORS = {
+  100: "#3f88c5", 200: "#8e44ad", 300: "#f3722c", 400: "#2a9d8f", 500: "#2f4fc4", 600: "#d63384",
+  800: "#5b9a2f", 1000: "#8d5524", 1500: "#5c6b7a", 2000: "url(#rainbow)", 5000: "#e01e37",
+};
+const RAINBOW = ["#e01e37", "#f3722c", "#f4c542", "#43aa4b", "#1d9bd1", "#3d4fd1", "#9b3fc4"];
+
+// Ogni giocatore ha un animale e un colore, secondo il posto
+const AVATARS = ["🦊", "🐼", "🐸", "🦁", "🐙", "🦄", "🐧", "🐯", "🐨", "🦖", "🐝", "🐳"];
+const PLAYER_COLORS = ["#f3722c", "#1d9bd1", "#5bbf3a", "#d63384", "#9b5de5", "#e0a100", "#16a596", "#e0444f"];
 
 let state = null;
 let lastSeq = null; // null = nessuno stato ancora ricevuto
-let wheelBuilt = false;
+let wheelKey = null; // spicchi disegnati: cambiano quando il Jolly viene vinto
 let rotation = 0;
 let previousBoard = "";
 let countdownTimer = null;
@@ -85,7 +94,7 @@ function render(s) {
   $("round").textContent = isFinal(s) ? "Round finale"
     : s.totalRounds ? `Round ${s.round} di ${s.totalRounds}` : `Round ${s.round}`;
   $("category").textContent = s.category ?? "";
-  if (!wheelBuilt) buildWheel(s.wheel);
+  updateWheel(s.wheel);
   renderBoard(s);
   renderScores(s);
   handleEvent(s);
@@ -141,16 +150,66 @@ function renderBoard(s) {
   }));
 }
 
+function buildScore(p, seat) {
+  const li = document.createElement("li");
+  li.dataset.id = p.id;
+  li.style.setProperty("--player", PLAYER_COLORS[seat % PLAYER_COLORS.length]);
+  li.innerHTML = `
+    <div class="turn-tag">Tocca a te!</div>
+    <div class="avatar">${AVATARS[seat % AVATARS.length]}</div>
+    <div class="info">
+      <div class="name"></div>
+      <div class="money"></div>
+      <div class="total">🐷 <span></span></div>
+    </div>
+    <div class="jolly-card">🃏<small>JOLLY</small></div>`;
+  li.querySelector(".name").textContent = p.name;
+  li.querySelector(".money").textContent = euro(p.roundMoney);
+  li.money = p.roundMoney;
+  return li;
+}
+
 function renderScores(s) {
-  $("scores").replaceChildren(...s.players.filter((p) => p.plays).map((p) => {
-    const li = document.createElement("li");
-    if (p.id === s.currentId) li.classList.add("current");
-    if (!p.online) li.classList.add("offline");
-    const jolly = p.jolly > 0 ? ` · ${"🃏".repeat(p.jolly)}` : "";
-    li.innerHTML = `<div class="name"></div><div class="money">${euro(p.roundMoney)}</div><div class="total">Salvadanaio ${euro(p.total)}${jolly}</div>`;
-    li.querySelector(".name").textContent = p.name;
-    return li;
-  }));
+  const list = $("scores");
+  const players = s.players.map((p, seat) => ({ p, seat })).filter(({ p }) => p.plays);
+
+  // I riquadri restano gli stessi per tutta la partita: così le animazioni non ripartono a ogni messaggio
+  if ([...list.children].map((li) => li.dataset.id).join() !== players.map(({ p }) => p.id).join()) {
+    list.replaceChildren(...players.map(({ p, seat }) => buildScore(p, seat)));
+    list.classList.toggle("many", players.length > 5);
+  }
+
+  players.forEach(({ p }, i) => {
+    const li = list.children[i];
+    li.classList.toggle("current", p.id === s.currentId && s.phase !== "RoundOver" && s.phase !== "FinalOver");
+    li.classList.toggle("offline", !p.online);
+    li.classList.toggle("has-jolly", p.jolly);
+    li.querySelector(".total span").textContent = euro(p.total);
+    if (p.roundMoney !== li.money) animateMoney(li, p.roundMoney);
+  });
+}
+
+/** Il montepremi sale o scende contando, con la differenza che vola via. */
+function animateMoney(li, to) {
+  const from = li.money;
+  li.money = to;
+  const el = li.querySelector(".money");
+
+  li.querySelector(".delta")?.remove();
+  const delta = document.createElement("div");
+  delta.className = `delta ${to > from ? "up" : "down"}`;
+  delta.textContent = `${to > from ? "+" : "−"}${euro(Math.abs(to - from))}`;
+  delta.onanimationend = () => delta.remove();
+  li.append(delta);
+
+  const start = performance.now();
+  const step = (now) => {
+    if (li.money !== to) return; // è già partito un altro conteggio
+    const t = Math.min(1, Math.max(0, now - start) / 700);
+    el.textContent = euro(t === 1 ? to : Math.round((from + (to - from) * t) / 50) * 50);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 const isFinal = (s) => ["FinalLetters", "FinalSolve", "FinalOver"].includes(s.phase);
@@ -200,31 +259,52 @@ function renderOver(s) {
 
 // ---------- Ruota ----------
 
+function updateWheel(wedges) {
+  const labels = wedges.map((w) => w.label);
+  const key = labels.join();
+  if (key === wheelKey) return;
+  const before = wheelKey?.split(",");
+  wheelKey = key;
+  buildWheel(wedges);
+  // Lo spicchio sostituito (il Jolly appena vinto o tornato in palio) si fa notare
+  if (before) labels.forEach((l, i) => { if (l !== before[i]) $("wheel").querySelectorAll(".slice")[i].classList.add("swapped"); });
+}
+
 function buildWheel(wedges) {
-  const svg = $("wheel");
-  const n = wedges.length;
+  const slice = 360 / wedges.length;
   const r = 100;
-  const parts = [];
+  // Lo spicchio si disegna in alto, a cavallo dell'asse verticale, e poi si ruota al suo posto
+  const half = (slice / 2) * (Math.PI / 180);
+  const x = (r * Math.sin(half)).toFixed(2), y = (-r * Math.cos(half)).toFixed(2);
+  const path = `M0 0 L${-x} ${y} A${r} ${r} 0 0 1 ${x} ${y} Z`;
+
+  const stops = RAINBOW.flatMap((color, i) => [i, i + 1].map((k) => `<stop offset="${(k / RAINBOW.length).toFixed(3)}" stop-color="${color}"/>`));
+  const parts = [`<defs>
+    <linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x1="0" y1="-100" x2="0" y2="-20">${stops.join("")}</linearGradient>
+    <radialGradient id="shine" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100">
+      <stop offset="0.15" stop-color="#000" stop-opacity="0.35"/><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.18"/>
+    </radialGradient>
+  </defs>
+  <circle r="104" fill="none" stroke="#b8860b" stroke-width="9"/>`];
 
   wedges.forEach((w, i) => {
-    // Spicchio i: da i·360/n a (i+1)·360/n gradi, 0° in alto, senso orario
-    const a0 = ((i / n) * 2 * Math.PI) - Math.PI / 2;
-    const a1 = (((i + 1) / n) * 2 * Math.PI) - Math.PI / 2;
-    const x0 = r * Math.cos(a0), y0 = r * Math.sin(a0);
-    const x1 = r * Math.cos(a1), y1 = r * Math.sin(a1);
-    const fill = w.kind === "Bankrupt" ? "#111" : w.kind === "Pass" ? "#f2f2f2" : w.kind === "Jolly" ? "#d4af37" : WEDGE_COLORS[i % WEDGE_COLORS.length];
-    const textFill = w.kind === "Pass" ? "#111" : "#fff";
-    const mid = (i + 0.5) * (360 / n);
-    const label = w.kind === "Money" ? String(w.value) : w.label;
-    parts.push(
-      `<path d="M0 0 L${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z" fill="${fill}" stroke="#0c1530" stroke-width="0.8"/>`,
-      `<text transform="rotate(${mid}) translate(0 -58) rotate(90)" text-anchor="middle" dominant-baseline="middle" fill="${textFill}" font-size="${label.length > 6 ? 5.5 : 7.5}">${label}</text>`,
-    );
+    const fill = w.kind === "Bankrupt" ? "#111" : w.kind === "Pass" ? "#f2f2f2" : w.kind === "Jolly" ? "#f4c542" : WEDGE_COLORS[w.value] ?? "#457b9d";
+    const label = w.kind === "Money" ? w.label.replace(" €", "") : w.label;
+    const size = w.kind === "Money" ? (label.length > 3 ? 16 : 19) : label.length > 6 ? 9.5 : 15;
+    // La scritta parte dal bordo, dove lo spicchio è più largo, e va verso il centro
+    parts.push(`<g class="slice ${w.kind.toLowerCase()}" transform="rotate(${(i + 0.5) * slice})">
+      <path d="${path}" fill="${fill}" stroke="#0c1530" stroke-width="0.8"/>
+      <text transform="translate(0 -95) rotate(90)" dominant-baseline="central" font-size="${size}">${label}</text>
+    </g>`);
   });
 
-  parts.push(`<circle r="16" fill="#0c1530" stroke="#f4c542" stroke-width="2"/>`);
-  svg.innerHTML = parts.join("");
-  wheelBuilt = true;
+  parts.push(`<circle r="100" fill="url(#shine)" pointer-events="none"/>`);
+  for (let i = 0; i < wedges.length; i++) {
+    const a = i * slice * (Math.PI / 180);
+    parts.push(`<circle class="bulb" cx="${(104 * Math.sin(a)).toFixed(2)}" cy="${(-104 * Math.cos(a)).toFixed(2)}" r="2"/>`);
+  }
+  parts.push(`<circle r="15" fill="#0c1530" stroke="#f4c542" stroke-width="3"/><text class="hub" text-anchor="middle" dominant-baseline="central" font-size="15">★</text>`);
+  $("wheel").innerHTML = parts.join("");
 }
 
 function spinTo(index, count) {
@@ -300,7 +380,10 @@ function handleEvent(s) {
       break;
     case "letter":
       if (d.loss !== "None") msg.textContent = `${d.letter}: ${LOSS_TEXT[d.loss]}`;
-      else if (d.jolly) msg.textContent = `${d.letter} × ${d.found}: vinto il Jolly!`;
+      else if (d.jolly) {
+        msg.textContent = `${playerName(d.player)} vince il Jolly!`;
+        wedge.textContent = ""; // lo spicchio sotto la freccia ora vale soldi
+      }
       else if (d.earned > 0) msg.textContent = `${d.letter} × ${d.found} = ${euro(d.earned)}`;
       else msg.textContent = `${d.letter} × ${d.found}`;
       break;

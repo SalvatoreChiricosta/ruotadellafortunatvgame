@@ -49,13 +49,18 @@ public sealed class Room
     private int _eventSeq;
     private object? _lastEvent;
     private bool _finalRound = true;
+
+    // Riepilogo per i telefoni: le ultime mosse, dalla più recente. Solo esiti già visibili a tutti
+    private const int LogSize = 3;
+    private readonly List<LogEntry> _log = [];
+    private sealed record LogEntry(int Seq, string Player, string Text, bool? Good);
     private readonly TimeSpan _finalTime;
     private DateTimeOffset _finalDeadline;
     private ITimer? _finalTimer;
 
     // Poco più dell'animazione della ruota sulla TV (5 s in tv.css)
     private static readonly TimeSpan SpinTime = TimeSpan.FromSeconds(5.2);
-    private sealed record SpinInProgress(Guid Player, int MoneyBefore, TurnLoss Loss);
+    private sealed record SpinInProgress(Guid Player, int MoneyBefore, TurnLoss Loss, Wheel Wheel);
     private SpinInProgress? _spin; // non null mentre la ruota gira: l'esito è ancora segreto
     private ITimer? _spinTimer;
 
@@ -247,6 +252,7 @@ public sealed class Room
                         _nextCategory,
                         TakeNextPuzzle());
                     _nextCategory = null;
+                    _log.Clear();
                     Event(new { kind = "start" });
                     break;
 
@@ -256,8 +262,9 @@ public sealed class Room
                         var game = RequireGame();
                         var actor = Actor(seat, msg.As);
                         var moneyBefore = game.Current.RoundMoney;
+                        var wheel = game.Wheel;
                         var result = game.Spin(actor);
-                        _spin = new SpinInProgress(actor, moneyBefore, result.Loss);
+                        _spin = new SpinInProgress(actor, moneyBefore, result.Loss, wheel);
                         _spinTimer = Time.CreateTimer(_ => _ = OnWheelStoppedAsync(), null, SpinTime, Timeout.InfiniteTimeSpan);
                         Event(new { kind = "spin", player = actor, index = game.LastWedgeIndex });
                         break;
@@ -269,7 +276,9 @@ public sealed class Room
                         var game = RequireGame();
                         // Il turno può essere già passato mentre il conduttore toccava il pulsante
                         if (game.Current.Id != msg.Id) throw new GameRuleException("Il turno è già cambiato.");
+                        var skipped = game.Current.Id;
                         game.SkipTurn();
+                        Log(skipped, "turno saltato dal conduttore", null);
                         Event(new { kind = "skip", player = msg.Id });
                         break;
                     }
@@ -280,6 +289,15 @@ public sealed class Room
                         var actor = Actor(seat, msg.As);
                         var letter = OneLetter(msg.L);
                         var result = game.CallConsonant(actor, letter);
+                        var wedge = game.LastWedge!.Label;
+                        var called = char.ToUpperInvariant(letter);
+                        Log(actor, result switch
+                        {
+                            { JollyWon: true } => $"{called} × {result.LettersFound}: vince il Jolly!",
+                            { Loss: TurnLoss.None } => $"{wedge}, {called} × {result.LettersFound} = +{Money.Format(result.Earned)}",
+                            { Loss: TurnLoss.RepeatedConsonant } => $"{wedge}, {called} già chiamata",
+                            _ => $"{wedge}, {called} non c'è",
+                        }, result.Loss == TurnLoss.None);
                         Event(new { kind = "letter", player = actor, letter, found = result.LettersFound, earned = result.Earned, jolly = result.JollyWon, loss = result.Loss.ToString() });
                         break;
                     }
@@ -290,6 +308,9 @@ public sealed class Room
                         var actor = Actor(seat, msg.As);
                         var letter = OneLetter(msg.L);
                         var result = game.BuyVowel(actor, letter);
+                        var bought = char.ToUpperInvariant(letter);
+                        Log(actor, result.Loss == TurnLoss.None ? $"compra {bought}: × {result.LettersFound}" : $"compra {bought}: non c'è",
+                            result.Loss == TurnLoss.None);
                         Event(new { kind = "letter", player = actor, letter, found = result.LettersFound, earned = 0, jolly = false, loss = result.Loss.ToString() });
                         break;
                     }
@@ -304,6 +325,7 @@ public sealed class Room
                             break;
                         }
                         var result = game.Solve(actor, msg.Text ?? "");
+                        Log(actor, result.RoundWon ? $"risolve! +{Money.Format(result.Earned)}" : "soluzione sbagliata", result.RoundWon);
                         Event(result.RoundWon
                             ? new { kind = "solved", player = actor, earned = result.Earned }
                             : new { kind = "wrong", player = actor, earned = 0 });
@@ -314,7 +336,10 @@ public sealed class Room
                     {
                         var game = RequireGame();
                         var actor = Actor(seat, msg.As);
-                        game.DecideJolly(actor, msg.Use);
+                        var decision = game.DecideJolly(actor, msg.Use);
+                        Log(actor, msg.Use ? "usa il Jolly e resta in gioco"
+                            : decision.Loss == TurnLoss.Bankrupt ? "tiene il Jolly e perde i soldi del round"
+                            : "tiene il Jolly e perde il turno", msg.Use);
                         Event(new { kind = "jolly", player = actor, used = msg.Use });
                         break;
                     }
@@ -323,6 +348,7 @@ public sealed class Room
                     RequireHost(seat);
                     RequireGame().StartNextRound(_nextCategory, TakeNextPuzzle());
                     _nextCategory = null;
+                    _log.Clear();
                     Event(new { kind = "round" });
                     break;
 
@@ -334,6 +360,7 @@ public sealed class Room
                         if (!game.CanStartFinal) throw new GameRuleException("Il round finale non si può avviare adesso.");
                         game.StartFinal(_nextCategory, TakeNextPuzzle());
                         _nextCategory = null;
+                        _log.Clear();
                         Event(new { kind = "final", player = game.Current.Id });
                         break;
                     }
@@ -344,6 +371,7 @@ public sealed class Room
                         var actor = Actor(seat, msg.As);
                         var result = game.ChooseFinalLetters(actor, msg.Text ?? "");
                         StartFinalTimer(game);
+                        Log(actor, $"sceglie le lettere: {result.LettersFound} caselle scoperte", result.LettersFound > 0);
                         Event(new { kind = "finalLetters", player = actor, found = result.LettersFound });
                         break;
                     }
@@ -379,6 +407,13 @@ public sealed class Room
             _spin = null;
             _spinTimer?.Dispose();
             _spinTimer = null;
+            if (spin.Loss != TurnLoss.None)
+            {
+                // Con un Jolly in mano niente è ancora perso: la scelta avrà la sua riga
+                var lost = spin.Loss == TurnLoss.Bankrupt && game.PendingLoss == TurnLoss.None && spin.MoneyBefore > 0
+                    ? $", perde {Money.Format(spin.MoneyBefore)}" : "";
+                Log(spin.Player, $"{game.LastWedge!.Label}{lost}", false);
+            }
             Event(new { kind = "wedge", player = spin.Player, label = game.LastWedge!.Label, loss = spin.Loss.ToString() });
         }
 
@@ -400,6 +435,7 @@ public sealed class Room
         if (result.RoundWon)
         {
             StopFinalTimer();
+            Log(actor, $"vince il round finale! +{Money.Format(result.Earned)}", true);
             Event(new { kind = "finalWon", player = actor, earned = result.Earned });
         }
         else
@@ -431,6 +467,7 @@ public sealed class Room
     {
         StopFinalTimer();
         game.ExpireFinal();
+        Log(game.Current.Id, "tempo scaduto", false);
         Event(new { kind = "finalLost", player = game.Current.Id });
     }
 
@@ -496,7 +533,7 @@ public sealed class Room
                     plays = s.Plays,
                     roundMoney = _spin?.Player == s.Id ? _spin.MoneyBefore : p?.RoundMoney ?? 0,
                     total = p?.TotalMoney ?? 0,
-                    jolly = p?.JollyTokens ?? 0,
+                    jolly = p?.HasJolly ?? false,
                 };
             }),
             currentId = _spin?.Player ?? game?.Current.Id,
@@ -506,7 +543,9 @@ public sealed class Room
             called = game is null ? "" : string.Concat(game.CalledLetters.OrderBy(c => c)),
             canSpin = puzzle?.HasHiddenConsonants ?? false,
             vowelCost = 500,
-            wheel = Wheel.Default.Wedges.Select(w => new { label = w.Label, kind = w.Kind.ToString(), value = w.Value }),
+            log = _log,
+            // Mentre gira resta quella di prima: il cambio dello spicchio Jolly anticiperebbe il turno
+            wheel = (_spin?.Wheel ?? game?.Wheel ?? Wheel.Default).Wedges.Select(w => new { label = w.Label, kind = w.Kind.ToString(), value = w.Value }),
             wedge = _spin is null ? game?.LastWedge?.Label : null,
             pendingLoss = _spin is null ? game?.PendingLoss.ToString() : null,
             leaders = game is { Phase: GamePhase.GameOver } ? game.Leaders().Select(p => p.Id) : null,
@@ -525,6 +564,12 @@ public sealed class Room
     {
         _eventSeq++;
         _lastEvent = new { seq = _eventSeq, data = payload };
+    }
+
+    private void Log(Guid player, string text, bool? good)
+    {
+        _log.Insert(0, new LogEntry(_eventSeq, FindSeat(player).Name, text, good));
+        if (_log.Count > LogSize) _log.RemoveAt(LogSize);
     }
 
     private void Touch() => LastActivity = Time.GetUtcNow();
