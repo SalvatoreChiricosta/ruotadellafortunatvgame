@@ -67,3 +67,9 @@ jobs:
           grep -q 'Caricate [0-9]* frasi' ../log.txt
       - if: failure()
         run: cat log.txt
+      - run: tar -czf LaRuota-${{ matrix.rid }}.tar.gz -C prova LaRuota
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LaRuota-${{ matrix.rid }}
+          path: LaRuota-${{ matrix.rid }}.tar.gz
+          if-no-files-found: error
